@@ -140,11 +140,19 @@ export class DetalleActividadPage implements OnInit {
   ngOnInit() {
     const idParam = this.route.snapshot.paramMap.get('id');
     if (!idParam) { this.error = 'Actividad no especificada.'; this.cargando = false; return; }
-    this.actividadId = parseInt(idParam, 10);
+    this.actividadId = Number(idParam);
+    if (!Number.isSafeInteger(this.actividadId) || this.actividadId <= 0) {
+      this.error = 'Identificador de actividad inválido.';
+      this.cargando = false;
+      return;
+    }
     this.cargarTodo();
   }
 
-  doRefresh(event: any) { this.cargarTodo().then(() => event.target.complete()); }
+  async doRefresh(event: any) {
+    try { await this.cargarTodo(); }
+    finally { event?.target?.complete(); }
+  }
 
   async cargarTodo() {
     this.cargando = true;
@@ -170,8 +178,9 @@ export class DetalleActividadPage implements OnInit {
     }
   }
 
+  /** El formulario de preguntas se muestra mientras no esté calificada. Vencida YA NO lo oculta (se permite entregar tarde). */
   get mostrarPreguntasAuto(): boolean {
-    return this.esPreguntas && !this.tareaBloqueada() && (!!this.entregaPropia || !this.esVencida());
+    return this.esPreguntas && !this.tareaBloqueada();
   }
 
   private async cargarActividadBase() {
@@ -209,11 +218,11 @@ export class DetalleActividadPage implements OnInit {
 
     const { data: alumnos, error: eAlumnos } = await this.sesion.supabase
       .rpc('roster_grupo', { p_token: token, p_grupo_id: this.actividad.grupo_id });
-    if (eAlumnos) console.error('Error roster:', eAlumnos.message);
+    if (eAlumnos) throw eAlumnos;
 
     const { data: entregas, error: errEntregas } = await this.sesion.supabase
       .rpc('entregas_de_actividad_docente', { p_token: token, p_actividad_id: this.actividadId });
-    if (errEntregas) console.error('Error entregas_de_actividad_docente:', errEntregas.message);
+    if (errEntregas) throw errEntregas;
 
     const entIds = (entregas || []).map((e: any) => e.id);
     let textoMap: Record<number, string> = {};
@@ -221,15 +230,16 @@ export class DetalleActividadPage implements OnInit {
     let resumenMap: Record<number, ResumenAutocalif> = {};
 
     if (this.esPreguntas) {
-      const { data: pregs } = await this.sesion.supabase
+      const { data: pregs, error: errorPreguntas } = await this.sesion.supabase
         .rpc('leer_preguntas_actividad', { p_token: token, p_actividad_id: this.actividadId });
+      if (errorPreguntas) throw errorPreguntas;
 
       const pregIds = (pregs || []).map((p: any) => p.id);
       let opcionesPorPregunta: Record<number, any[]> = {};
       if (pregIds.length) {
         const { data: ops, error: errOps } = await this.sesion.supabase
           .rpc('opciones_docente_multi', { p_token: token, p_pregunta_ids: pregIds });
-        if (errOps) console.error('Error opciones_docente_multi:', errOps.message);
+        if (errOps) throw errOps;
         (ops || []).forEach((o: any) => {
           if (!opcionesPorPregunta[o.pregunta_id]) opcionesPorPregunta[o.pregunta_id] = [];
           opcionesPorPregunta[o.pregunta_id].push(o);
@@ -238,8 +248,9 @@ export class DetalleActividadPage implements OnInit {
 
       let respPorEntrega: Record<number, any[]> = {};
       if (entIds.length) {
-        const { data: resps } = await this.sesion.supabase
+        const { data: resps, error: errResps } = await this.sesion.supabase
           .rpc('respuestas_de_entregas_multi', { p_token: token, p_entrega_ids: entIds });
+        if (errResps) throw errResps;
         (resps || []).forEach((r: any) => {
           if (!respPorEntrega[r.entrega_id]) respPorEntrega[r.entrega_id] = [];
           respPorEntrega[r.entrega_id].push(r);
@@ -273,8 +284,9 @@ export class DetalleActividadPage implements OnInit {
         resumenMap[e.id] = { correctas, calificables };
       });
     } else if (this.actividad.tipo === 'ABIERTA' && entIds.length) {
-      const { data: resps } = await this.sesion.supabase
+      const { data: resps, error: errResps } = await this.sesion.supabase
         .rpc('respuestas_de_entregas_multi', { p_token: token, p_entrega_ids: entIds });
+      if (errResps) throw errResps;
       (resps || []).forEach((r: any) => { textoMap[r.entrega_id] = r.texto; });
     }
 
@@ -350,12 +362,14 @@ export class DetalleActividadPage implements OnInit {
     const token = this.sesion.usuario?.token || this.sesion.tutor?.token;
 
     if (this.esTutor) {
-      const { data } = await this.sesion.supabase
+      const { data, error } = await this.sesion.supabase
         .rpc('entrega_actividad_tutor', { p_token: token, p_actividad_id: this.actividadId });
+      if (error) throw error;
       e = (data && data[0]) || null;
     } else {
-      const { data } = await this.sesion.supabase
+      const { data, error } = await this.sesion.supabase
         .rpc('entrega_propia_actividad', { p_token: token, p_actividad_id: this.actividadId });
+      if (error) throw error;
       e = (data && data[0]) || null;
     }
 
@@ -365,24 +379,28 @@ export class DetalleActividadPage implements OnInit {
     let respuestasDetalle: RespuestaDetalle[] | undefined;
 
     if (this.actividad?.tipo === 'ABIERTA') {
-      const { data: respArr } = await this.sesion.supabase
+      const { data: respArr, error } = await this.sesion.supabase
         .rpc('respuestas_de_entrega', { p_token: token, p_entrega_id: (e as any).id });
+      if (error) throw error;
       const resp = respArr?.[0] || null;
       textoResp = (resp as any)?.texto || '';
     } else if (this.esPreguntas) {
-      const { data: pregs } = await this.sesion.supabase
+      const { data: pregs, error: errorPreguntas } = await this.sesion.supabase
         .rpc('leer_preguntas_actividad', { p_token: token, p_actividad_id: this.actividadId });
+      if (errorPreguntas) throw errorPreguntas;
 
       const pregIds = (pregs || []).map((p: any) => p.id);
       let opcionTextoPorId: Record<number, string> = {};
       if (pregIds.length) {
-       const { data: ops } = await this.sesion.supabase
+        const { data: ops, error: errorOps } = await this.sesion.supabase
           .rpc('opciones_alumno_multi', { p_token: token, p_pregunta_ids: pregIds });
+        if (errorOps) throw errorOps;
         (ops || []).forEach((o: any) => { opcionTextoPorId[o.id] = o.texto; });
       }
 
-      const { data: resps } = await this.sesion.supabase
+      const { data: resps, error: errorRespuestas } = await this.sesion.supabase
         .rpc('respuestas_de_entrega', { p_token: token, p_entrega_id: (e as any).id });
+      if (errorRespuestas) throw errorRespuestas;
       const respMap = new Map<number, any>((resps || []).map((r: any) => [r.pregunta_id, r]));
 
       respuestasDetalle = (pregs || []).map((p: any) => {
@@ -450,7 +468,11 @@ export class DetalleActividadPage implements OnInit {
   onArchivoEntregaSeleccionado(e: any) {
     const file: File = e.target.files[0];
     if (!file) return;
-    if (file.size / 1048576 > MAX_MB) { this.errorEntrega = `El archivo supera ${MAX_MB}MB.`; return; }
+    if (file.size / 1048576 > MAX_MB) {
+      this.errorEntrega = `El archivo supera ${MAX_MB}MB.`;
+      e.target.value = '';
+      return;
+    }
     this.errorEntrega = '';
     this.archivoEntregaSeleccionado = file;
     e.target.value = '';
@@ -467,6 +489,12 @@ export class DetalleActividadPage implements OnInit {
   async enviarEntrega() {
     if (!this.actividad || !this.alumnoIdObjetivo) return;
     const tipo = this.actividad.tipo;
+
+    if (this.tareaBloqueada()) {
+      this.errorEntrega = 'Esta actividad ya fue calificada, no puedes modificar tu entrega.';
+      this.mostrarFormEntrega = false;
+      return;
+    }
 
     if (tipo === 'ABIERTA' && !this.respuestaTexto.trim()) { this.errorEntrega = 'Escribe tu respuesta.'; return; }
     if (tipo === 'ARCHIVO' && !this.archivoEntregaSeleccionado && !this.entregaPropia?.archivo) { this.errorEntrega = 'Selecciona un archivo.'; return; }
@@ -486,6 +514,7 @@ export class DetalleActividadPage implements OnInit {
       }
 
       const token = this.sesion.usuario?.token;
+      if (!token) throw new Error('Tu sesión expiró. Inicia sesión de nuevo.');
       const { data: entregaId, error: errEntrega } = await this.sesion.supabase
         .rpc('guardar_entrega_actividad', {
           p_token: token,
@@ -493,21 +522,23 @@ export class DetalleActividadPage implements OnInit {
           p_archivo: archivoUrl,
         });
       if (errEntrega) throw errEntrega;
+      if (entregaId == null) throw new Error('No se pudo confirmar el registro de la entrega.');
 
       const ahoraIso = new Date().toISOString();
 
       if (tipo === 'ABIERTA' && this.respuestaTexto.trim() && entregaId) {
-        const { data: _preg } = await this.sesion.supabase
+        const { data: _preg, error: errorLeerPreguntas } = await this.sesion.supabase
           .rpc('leer_preguntas_actividad', { p_token: token, p_actividad_id: this.actividadId });
+        if (errorLeerPreguntas) throw errorLeerPreguntas;
         const preg = _preg && _preg.length > 0 ? _preg[0] : null;
-        if (preg) {
-          await this.sesion.supabase.rpc('guardar_respuesta_abierta', {
-            p_token: token,
-            p_entrega_id: entregaId,
-            p_pregunta_id: (preg as any).id,
-            p_texto: this.respuestaTexto.trim(),
-          });
-        }
+        if (!preg) throw new Error('No se encontró la pregunta de respuesta abierta.');
+        const { error: errorRespuesta } = await this.sesion.supabase.rpc('guardar_respuesta_abierta', {
+          p_token: token,
+          p_entrega_id: entregaId,
+          p_pregunta_id: (preg as any).id,
+          p_texto: this.respuestaTexto.trim(),
+        });
+        if (errorRespuesta) throw errorRespuesta;
       }
 
       if (this.esPreguntas && entregaId) {
@@ -541,7 +572,12 @@ export class DetalleActividadPage implements OnInit {
         await this.cargarEntregaDe(this.alumnoIdObjetivo);
         await this.cargarFormularioPreguntas();
       }
-      this.toast('Actividad entregada con éxito.', 'success');
+
+      const tarde = this.esTardia();
+      this.toast(
+        tarde ? 'Actividad entregada con retraso.' : 'Actividad entregada con éxito.',
+        tarde ? 'warning' : 'success'
+      );
       this.mostrarFormEntrega = false;
     } catch (e: any) {
       this.errorEntrega = 'Error al entregar: ' + e.message;
@@ -550,9 +586,29 @@ export class DetalleActividadPage implements OnInit {
     }
   }
 
+  /** True si la entrega se hizo después de la fecha límite (compara en hora local). */
+  esEntregaTardia(entrega: EntregaDetalle | null | undefined): boolean {
+    if (!entrega?.entregada_en || !this.actividad) return false;
+    const entregadaEn = new Date(entrega.entregada_en);
+    const limite = this.obtenerFechaLimite();
+    if (Number.isNaN(entregadaEn.getTime()) || !limite) return false;
+    return entregadaEn.getTime() > limite.getTime();
+  }
+
+  private obtenerFechaLimite(): Date | null {
+    const raw = this.actividad?.fecha_entrega;
+    if (!raw) return null;
+    const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(raw);
+    if (match) {
+      // Si el backend solo manda la fecha, se considera válido hasta el final del día local.
+      return new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]), 23, 59, 59, 999);
+    }
+    const fecha = new Date(raw);
+    return Number.isNaN(fecha.getTime()) ? null : fecha;
+  }
+
   esTardia(): boolean {
-    if (!this.actividad || !this.entregaPropia) return false;
-    return this.entregaPropia.entregada_en.slice(0, 10) > this.actividad.fecha_entrega.slice(0, 10);
+    return this.esEntregaTardia(this.entregaPropia);
   }
 
   async cargarComentarios() {
@@ -756,16 +812,11 @@ export class DetalleActividadPage implements OnInit {
   }
 
   esVencida(): boolean {
-    if (!this.actividad) return false;
-    const hoy = new Date();
-    const y = hoy.getFullYear();
-    const m = String(hoy.getMonth() + 1).padStart(2, '0');
-    const d = String(hoy.getDate()).padStart(2, '0');
-    const hoyStr = `${y}-${m}-${d}`;
-    const fechaStr = this.actividad.fecha_entrega.slice(0, 10);
-    return fechaStr < hoyStr;
+    const limite = this.obtenerFechaLimite();
+    return !!limite && Date.now() > limite.getTime();
   }
 
+  /** Solo se bloquea cuando ya fue calificada. */
   tareaBloqueada(): boolean {
     return this.esCalificada(this.entregaPropia);
   }
@@ -837,23 +888,36 @@ export class DetalleActividadPage implements OnInit {
     this.respuestasTextoPorPregunta = {};
     try {
       const token = this.sesion.usuario?.token || this.sesion.tutor?.token;
-      const { data: pregs } = await this.sesion.supabase
+      if (!token) throw new Error('No hay una sesión válida.');
+      const { data: pregs, error: errorPreguntas } = await this.sesion.supabase
         .rpc('leer_preguntas_actividad', { p_token: token, p_actividad_id: this.actividadId });
+      if (errorPreguntas) throw errorPreguntas;
 
-      for (const p of pregs || []) {
+      const preguntas = pregs || [];
+      const preguntasConOpciones = preguntas.filter((p: any) => (p.tipo || 'MULTIPLE') !== 'ABIERTA');
+      const opcionesPorPregunta: Record<number, { id: number; texto: string }[]> = {};
+      if (preguntasConOpciones.length) {
+        const { data: ops, error: errorOps } = await this.sesion.supabase.rpc('opciones_alumno_multi', {
+          p_token: token,
+          p_pregunta_ids: preguntasConOpciones.map((p: any) => p.id),
+        });
+        if (errorOps) throw errorOps;
+        (ops || []).forEach((o: any) => {
+          if (!opcionesPorPregunta[o.pregunta_id]) opcionesPorPregunta[o.pregunta_id] = [];
+          opcionesPorPregunta[o.pregunta_id].push({ id: o.id, texto: o.texto });
+        });
+      }
+
+      for (const p of preguntas) {
         const tipo = (p.tipo || 'MULTIPLE') as TipoPregunta;
-       let opciones: { id: number; texto: string }[] = [];
-        if (tipo !== 'ABIERTA') {
-          const { data: ops } = await this.sesion.supabase
-            .rpc('opciones_alumno_multi', { p_token: token, p_pregunta_ids: [p.id] });
-          opciones = ops || [];
-        }
+        const opciones = opcionesPorPregunta[p.id] || [];
         this.preguntasAlumno.push({ id: p.id, tipo, texto: p.texto, opciones });
       }
 
       if (this.entregaPropia?.id) {
-        const { data: resp } = await this.sesion.supabase
+        const { data: resp, error: errorResp } = await this.sesion.supabase
           .rpc('respuestas_de_entrega', { p_token: token, p_entrega_id: this.entregaPropia.id });
+        if (errorResp) throw errorResp;
         (resp || []).forEach((r: any) => {
           if (r.opcion_id) this.respuestasSeleccionadas[r.pregunta_id] = r.opcion_id;
           else if (r.texto) this.respuestasTextoPorPregunta[r.pregunta_id] = r.texto;

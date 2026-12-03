@@ -186,7 +186,11 @@ export class ActividadPage implements OnInit {
   cargandoOpts = false;
   errorOpts: string | null = null;
 
-  readonly fechaMinima = new Date().toISOString().split('T')[0];
+  readonly fechaMinima = (() => {
+    const hoy = new Date();
+    const pad = (n: number) => String(n).padStart(2, '0');
+    return `${hoy.getFullYear()}-${pad(hoy.getMonth() + 1)}-${pad(hoy.getDate())}`;
+  })();
 
   get esAlumno():  boolean { return this.sesion.esAlumno(); }
   get esDocente(): boolean { return this.sesion.esDocente(); }
@@ -1173,18 +1177,18 @@ const { data: grus, error: errGrus } = await this.sesion.supabase
     // ── Agrupación por semana (más recientes arriba) ────────────
 get actividadesAgrupadas(): { label: string; items: ActividadItem[] }[] {
   // Filtrar solo actividades con fecha_entrega válida
-  const validas = this.actividadesFiltradas.filter(a => {
-    if (!a.fecha_entrega) return false;
-    const date = new Date(a.fecha_entrega);
-    return !isNaN(date.getTime());
-  });
+  const validas = this.actividadesFiltradas;
 
   // Si no hay válidas, retornar vacío
   if (!validas.length) return [];
 
-  const ordenadas = [...validas].sort((a, b) =>
-    new Date(b.fecha_entrega).getTime() - new Date(a.fecha_entrega).getTime()
-  );
+  const ordenadas = [...validas].sort((a, b) => {
+    const ta = new Date(a.fecha_entrega).getTime();
+    const tb = new Date(b.fecha_entrega).getTime();
+    if (Number.isNaN(ta)) return Number.isNaN(tb) ? 0 : 1;
+    if (Number.isNaN(tb)) return -1;
+    return tb - ta;
+  });
     const grupos = new Map<string, ActividadItem[]>();
     for (const act of ordenadas) {
       const key = this.claveSemana(act.fecha_entrega);
@@ -1217,6 +1221,7 @@ private claveSemana(fechaStr: string): string {
 }
 
   private etiquetaSemana(fechaStr: string): string {
+    if (!fechaStr || Number.isNaN(new Date(fechaStr).getTime())) return 'Sin fecha';
     const lunes = this.inicioSemana(new Date(fechaStr));
     const domingo = new Date(lunes);
     domingo.setDate(lunes.getDate() + 6);
@@ -1528,6 +1533,16 @@ private claveSemana(fechaStr: string): string {
   }
 
   // ── Helpers UI ─────────────────────────────────
+  onActivityCardKeydown(event: KeyboardEvent, id: number) {
+    // Los controles internos manejan sus propias teclas; solo activa la tarjeta
+    // cuando el foco está directamente sobre ella.
+    if (event.target !== event.currentTarget) return;
+    if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault();
+      this.irADetalleActividad(id);
+    }
+  }
+
   getEstadoClass(a: ActividadItem): string {
     if (!a.entrega) return a.vencida ? 'no-entregada' : 'pendiente';
     return a.entrega.calificacion != null ? 'calificada' : 'entregada';
@@ -1558,8 +1573,10 @@ private claveSemana(fechaStr: string): string {
   }
   colorNota(n: number): string { if (n >= 9) return 'excelente'; if (n >= 7) return 'bien'; if (n >= 6) return 'regular'; return 'reprobado'; }
   esCritica(a: ActividadItem): boolean { if (a.entrega) return false; const diff = (new Date(a.fecha_entrega).getTime() - Date.now()) / (1000*60*60*24); return diff <= 2 && diff >= 0; }
-  formatFecha(f: string): string { return new Date(f).toLocaleDateString('es-MX', { day:'numeric', month:'short', year:'numeric' }); }
+  formatFecha(f: string): string { const d = new Date(f); return Number.isNaN(d.getTime()) ? 'Fecha no disponible' : d.toLocaleDateString('es-MX', { day:'numeric', month:'short', year:'numeric' }); }
   diasRestantes(f: string): string {
+    const fecha = new Date(f);
+    if (!f || Number.isNaN(fecha.getTime())) return 'Fecha no disponible';
     const diff = Math.ceil((new Date(f).getTime() - Date.now()) / (1000*60*60*24));
     if (diff < 0) return `Venció hace ${Math.abs(diff)} día${Math.abs(diff)!==1?'s':''}`;
     if (diff === 0) return 'Vence hoy';

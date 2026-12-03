@@ -2318,3 +2318,10 @@
     transition: none !important;
   }
 }
+
+
+// Foco visible para tarjetas navegables con teclado.
+.activity-card:focus-visible {
+  outline: 3px solid var(--p-primary, #F57C00);
+  outline-offset: 3px;
+}

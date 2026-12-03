@@ -35,11 +35,11 @@
       (ionChange)="onSegmentoChange()"
       class="asist-segment"
       aria-label="Cambiar entre vista de lista e historial">
-      <ion-segment-button value="lista" role="tab" aria-selected="segmento === 'lista'">
+      <ion-segment-button value="lista" role="tab" [attr.aria-selected]="segmento === 'lista'">
         <ion-icon name="people-outline" aria-hidden="true"></ion-icon>
         <ion-label>Lista</ion-label>
       </ion-segment-button>
-      <ion-segment-button value="historial" role="tab" aria-selected="segmento === 'historial'">
+      <ion-segment-button value="historial" role="tab" [attr.aria-selected]="segmento === 'historial'">
         <ion-icon name="calendar-outline" aria-hidden="true"></ion-icon>
         <ion-label>Historial</ion-label>
       </ion-segment-button>
@@ -381,15 +381,22 @@
       <p>Cargando historial...</p>
     </div>
 
+    <div class="error-state" *ngIf="!cargandoHistorial && errorHistorial" role="alert">
+      <ion-icon name="cloud-offline-outline" aria-hidden="true"></ion-icon>
+      <p>{{ errorHistorial }}</p>
+      <button type="button" class="retry-btn" (click)="cargarHistorial()" aria-label="Reintentar carga del historial">
+        <ion-icon name="refresh-outline" aria-hidden="true"></ion-icon> Reintentar
+      </button>
+    </div>
     <!-- Empty -->
-    <div class="empty-state" *ngIf="!cargandoHistorial && historial.length === 0" role="status">
+    <div class="empty-state" *ngIf="!cargandoHistorial && !errorHistorial && historial.length === 0" role="status">
       <ion-icon name="calendar-outline" aria-hidden="true"></ion-icon>
       <h3>Sin registros</h3>
       <p>Aún no hay listas guardadas para este grupo.</p>
     </div>
 
     <!-- Historial — MÁS RESPIRABLE -->
-    <div class="historial-list" *ngIf="!cargandoHistorial && historial.length > 0" role="list">
+    <div class="historial-list" *ngIf="!cargandoHistorial && historial.length > 0">
       <ng-container *ngFor="let grupo of historialPorParcial">
         <p class="historial-parcial-header">Parcial {{ grupo.parcial }}</p>
 
@@ -398,7 +405,6 @@
           class="historial-card"
           *ngFor="let item of grupo.items"
           (click)="abrirDiaHistorial(item.fecha)"
-          role="listitem"
           [attr.aria-label]="'Asistencia del ' + formatFecha(item.fecha) + ': ' + item.presentes + 'P ' + item.retardos + 'R ' + item.ausentes + 'A (' + porcentajeHistorial(item) + '%)'">
 
           <!-- Columna izquierda: fecha grande -->

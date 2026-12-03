@@ -238,8 +238,9 @@ export class AsistenciaPage implements OnInit {
 
       // 6. Obtener qué combos materia+grupo ya tienen lista en la fecha elegida
       const fechaStr = this.toDateStr(this.fechaSeleccionada);
-      const { data: asistFecha } = await this.sesion.supabase
+      const { data: asistFecha, error: errAsistFecha } = await this.sesion.supabase
         .rpc('combos_con_lista', { p_token: token, p_grupo_ids: grupoIds, p_materia_ids: materiaIds, p_fecha: fechaStr });
+      if (errAsistFecha) throw errAsistFecha;
 
       const combosConLista = new Set(
         (asistFecha || []).map((a: any) => `${a.asignatura_id}-${a.grupo_id}`)
@@ -355,16 +356,29 @@ export class AsistenciaPage implements OnInit {
 
   async onRefresh(event: any) {
     try {
-      if (this.vista === 'selector') {
-        await this.cargarGrupos();
-      } else if (this.segmento === 'historial') {
-        await this.cargarHistorial();
-      } else {
-        await this.cargarAlumnos();
+      if (this.vista === 'tomar' && this.segmento === 'lista' && this.hayCambiosSinGuardar) {
+        const alert = await this.alertCtrl.create({
+          header: 'Cambios sin guardar',
+          message: 'Actualizar la lista descartará los cambios actuales. ¿Deseas continuar?',
+          cssClass: 'asist-alert',
+          buttons: [
+            { text: 'Cancelar', role: 'cancel' },
+            { text: 'Descartar y actualizar', role: 'destructive', handler: () => this.recargarVistaActual() },
+          ],
+        });
+        await alert.present();
+        return;
       }
+      await this.recargarVistaActual();
     } finally {
       event?.target?.complete();
     }
+  }
+
+  private async recargarVistaActual() {
+    if (this.vista === 'selector') await this.cargarGrupos();
+    else if (this.segmento === 'historial') await this.cargarHistorial();
+    else await this.cargarAlumnos();
   }
 
   async volver() {
@@ -417,8 +431,9 @@ export class AsistenciaPage implements OnInit {
 
       // Asistencia registrada para esta materia+grupo+fecha
       const fechaStr = this.toDateStr(this.fechaSeleccionada);
-      const { data: asist } = await this.sesion.supabase
+      const { data: asist, error: e2 } = await this.sesion.supabase
         .rpc('asistencia_del_dia', { p_token: token, p_grupo_id: this.grupoId, p_materia_id: this.materiaId, p_fecha: fechaStr });
+      if (e2) throw e2;
 
       const asistMap = new Map((asist || []).map((a: any) => [a.alumno_id, a.estado]));
       this.yaGuardada = asistMap.size > 0;
@@ -514,40 +529,41 @@ export class AsistenciaPage implements OnInit {
     await this.confirmarResumenYGuardar();
   }
 private async ejecutarGuardado() {
+  if (this.guardando) return;
   this.guardando = true;
-  const fechaStr = this.toDateStr(this.fechaSeleccionada);
+  try {
+    const fechaStr = this.toDateStr(this.fechaSeleccionada);
+    const parcialActual = await this.detectarParcialActual();
+    const registros = this.alumnos.map(a => ({
+      alumno_id: a.id,
+      grupo_id: this.grupoId,
+      asignatura_id: this.materiaId,
+      fecha: fechaStr,
+      estado: a.estado,
+      parcial: parcialActual,
+    }));
 
-  // 🔹 Detectar parcial automáticamente
-  const parcialActual = await this.detectarParcialActual();
+    const token = this.sesion.usuario?.token;
+    const { error } = token
+      ? await this.sesion.supabase.rpc('guardar_asistencia', {
+          p_token: token, p_grupo_id: this.grupoId, p_materia_id: this.materiaId, p_registros: registros,
+        })
+      : { error: { message: 'Sesión no válida' } };
 
-  const registros = this.alumnos.map(a => ({
-    alumno_id:     a.id,
-    grupo_id:      this.grupoId,
-    asignatura_id: this.materiaId,
-    fecha:         fechaStr,
-    estado:        a.estado,
-    parcial:       parcialActual,  // ← Detectado automáticamente
-  }));
+    if (error) throw error;
 
-  const token = this.sesion.usuario?.token;
-  const { error } = token
-    ? await this.sesion.supabase.rpc('guardar_asistencia', { p_token: token, p_grupo_id: this.grupoId, p_materia_id: this.materiaId, p_registros: registros })
-    : { error: { message: 'Sesión no válida' } };
-
-  this.guardando = false;
-
-  if (error) {
-    this.mostrarToast(`Error al guardar. Detalle: ${error.message}`, 'danger');
-    console.error(error.message);
-    return;
+    this.alumnos.forEach(a => { a.guardado = true; a.revisado = true; });
+    this.snapshotEstados = new Map(this.alumnos.map(a => [a.id, a.estado]));
+    this.yaGuardada = true;
+    await this.mostrarToast(`Lista guardada · ${this.totalPresentes}P ${this.totalRetardos}R ${this.totalAusentes}A`, 'success');
+    this.historial = [];
+    this.historialPorParcial = [];
+  } catch (err: any) {
+    console.error('Error guardando asistencia:', err);
+    await this.mostrarToast(`Error al guardar. ${err?.message || 'Verifica tu conexión.'}`, 'danger');
+  } finally {
+    this.guardando = false;
   }
-
-  this.alumnos.forEach(a => { a.guardado = true; a.revisado = true; });
-  this.snapshotEstados = new Map(this.alumnos.map(a => [a.id, a.estado]));
-  this.yaGuardada = true;
-  this.mostrarToast(`Lista guardada · ${this.totalPresentes}P ${this.totalRetardos}R ${this.totalAusentes}A`, 'success');
-  this.historial = [];
-  this.historialPorParcial = [];
 }
 
 private async detectarParcialActual(): Promise<number> {
@@ -596,9 +612,24 @@ private async detectarParcialActual(): Promise<number> {
     this.errorHistorial = null;
 
     const token = this.sesion.usuario?.token;
-    const { data, error } = token
-      ? await this.sesion.supabase.rpc('historial_asistencia', { p_token: token, p_grupo_id: this.grupoId, p_materia_id: this.materiaId })
-      : { data: [] as any[], error: null };
+    let data: any[] = [];
+    let error: any = null;
+    if (!token) {
+      this.errorHistorial = 'Tu sesión expiró. Inicia sesión de nuevo.';
+      this.historial = [];
+      this.historialPorParcial = [];
+      this.cargandoHistorial = false;
+      return;
+    }
+    try {
+      const result = await this.sesion.supabase.rpc('historial_asistencia', {
+        p_token: token, p_grupo_id: this.grupoId, p_materia_id: this.materiaId,
+      });
+      data = result.data || [];
+      error = result.error;
+    } catch (err: any) {
+      error = err;
+    }
 
     if (error) {
       console.error('Error cargando historial:', error.message);
@@ -614,6 +645,7 @@ private async detectarParcialActual(): Promise<number> {
     // todavía, hay que agregarlo al SELECT de esa función.
     const porFecha = new Map<string, { P: number; A: number; R: number; parcial: number }>();
     (data || []).forEach((r: any) => {
+      if (!r.fecha || !['P', 'A', 'R'].includes(r.estado)) return;
       if (!porFecha.has(r.fecha)) porFecha.set(r.fecha, { P: 0, A: 0, R: 0, parcial: r.parcial ?? 1 });
       const d = porFecha.get(r.fecha)!;
       d[r.estado as Estado]++;

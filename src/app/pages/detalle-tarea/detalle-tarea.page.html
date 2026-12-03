@@ -5,7 +5,7 @@
     </ion-buttons>
     <ion-title class="header-title">Detalle de tarea</ion-title>
     <ion-buttons slot="end">
-      <ion-icon class="header-bell" name="notifications-outline"></ion-icon>
+      <ion-icon class="header-bell" name="notifications-outline" aria-hidden="true"></ion-icon>
     </ion-buttons>
   </ion-toolbar>
   <div class="header-accent-bar"></div>
@@ -52,7 +52,8 @@
       <div class="tarea-header-meta">
         <span class="chip">{{ tarea.materia_nombre }}</span>
         <span class="chip chip-muted">{{ tarea.grupo_nombre }}</span>
-        <span class="chip chip-muted">📅 {{ tarea.fecha_entrega | date:'d MMM yyyy' }}</span>
+        <span class="chip chip-muted" *ngIf="fechaLimiteTieneHora">📅 {{ tarea.fecha_entrega | date:'d MMM yyyy, HH:mm' }}</span>
+        <span class="chip chip-muted" *ngIf="!fechaLimiteTieneHora">📅 {{ tarea.fecha_entrega | date:'d MMM yyyy' }}</span>
       </div>
 
       <p class="tarea-descripcion" *ngIf="tarea.descripcion">{{ tarea.descripcion }}</p>
@@ -103,13 +104,13 @@
               Material adjunto
             </span>
           </div>
-          <a class="material-file-row" *ngFor="let file of tarea.archivos" (click)="abrirArchivo(file.url)">
+          <button type="button" class="material-file-row" *ngFor="let file of tarea.archivos" (click)="abrirArchivo(file.url)">
             <div class="material-file-icon">
               <ion-icon [name]="getFileIcon(file.name)"></ion-icon>
             </div>
             <span class="material-file-name">{{ file.name }}</span>
             <ion-icon class="material-file-download" name="download-outline"></ion-icon>
-          </a>
+          </button>
         </div>
 
         <!-- DOCENTE: Entregas de alumnos -->
@@ -124,18 +125,24 @@
           <div class="entrega-row" *ngFor="let row of entregasAlumnos">
             <div class="entrega-row-header">
               <span class="entrega-alumno-nombre">{{ row.alumno_nombre }}</span>
-              <span class="entrega-estado-badge" [class.sin-entregar]="!row.entrega" [class.entregada]="row.entrega && !esCalificada(row.entrega)" [class.calificada]="esCalificada(row.entrega)">
-                {{ !row.entrega ? 'Sin entregar' : (esCalificada(row.entrega) ? 'Calificada' : 'Entregada') }}
-              </span>
+              <div style="display:flex; align-items:center; gap:6px; flex-shrink:0; flex-wrap:wrap; justify-content:flex-end;">
+                <span class="entrega-tardia-badge" *ngIf="esEntregaTardia(row.entrega)">Entrega tardía</span>
+                <span class="entrega-estado-badge" [class.sin-entregar]="!row.entrega" [class.entregada]="row.entrega && !esCalificada(row.entrega)" [class.calificada]="esCalificada(row.entrega)">
+                  {{ !row.entrega ? 'Sin entregar' : (esCalificada(row.entrega) ? 'Calificada' : 'Entregada') }}
+                </span>
+              </div>
             </div>
 
             <ng-container *ngIf="row.entrega">
-              <a class="entrega-archivo-link" (click)="abrirArchivo(row.entrega.archivo)">
-  <ion-icon [name]="getFileIcon(urlArchivo(row.entrega.archivo))"></ion-icon>
-  Ver archivo entregado
-</a>
+              <button type="button" class="entrega-archivo-link" (click)="abrirArchivo(row.entrega.archivo)">
+                <ion-icon [name]="getFileIcon(urlArchivo(row.entrega.archivo))"></ion-icon>
+                Ver archivo entregado
+              </button>
               <p class="entrega-comentario" *ngIf="row.entrega.comentario">"{{ row.entrega.comentario }}"</p>
-              <p class="entrega-fecha">Entregado el {{ row.entrega.entregada_en | date:'d MMM yyyy, HH:mm' }}</p>
+              <p class="entrega-fecha">
+                Entregado el {{ row.entrega.entregada_en | date:'d MMM yyyy, HH:mm' }}
+                <span *ngIf="esEntregaTardia(row.entrega)"> · fuera de tiempo</span>
+              </p>
 
               <div class="calificar-row">
                 <div class="calificar-input-wrap">
@@ -165,11 +172,14 @@
             <span class="entrega-tardia-badge" *ngIf="esTardia()">Entrega tardía</span>
           </div>
 
-          <a class="entrega-archivo-link" (click)="abrirArchivo(entregaPropia.archivo)">
-  <ion-icon [name]="getFileIcon(urlArchivo(entregaPropia.archivo))"></ion-icon>
-  Ver mi archivo entregado
-</a>
-          <p class="entrega-fecha">Entregado el {{ entregaPropia.entregada_en | date:'d MMM yyyy, HH:mm' }}</p>
+          <button type="button" class="entrega-archivo-link" (click)="abrirArchivo(entregaPropia.archivo)">
+            <ion-icon [name]="getFileIcon(urlArchivo(entregaPropia.archivo))"></ion-icon>
+            Ver mi archivo entregado
+          </button>
+          <p class="entrega-fecha">
+            Entregado el {{ entregaPropia.entregada_en | date:'d MMM yyyy, HH:mm' }}
+            <span *ngIf="esTardia()"> · fuera de tiempo</span>
+          </p>
 
           <div class="mi-calificacion" *ngIf="esCalificada(entregaPropia)">
             <div class="mi-calificacion-num" [class]="'nota-' + (entregaPropia.calificacion! >= 6 ? 'bien' : 'reprobado')">
@@ -192,14 +202,23 @@
               Tu entrega
             </h3>
 
+            <!-- Aviso: la tarea ya venció pero aún se puede entregar -->
+            <div class="no-entregable" *ngIf="esVencida() && !tareaBloqueada()">
+              <ion-icon name="time-outline"></ion-icon>
+              <div>
+                <strong>Fecha límite vencida</strong>
+                <p>Aún puedes entregar, pero tu entrega se marcará como tardía.</p>
+              </div>
+            </div>
+
             <button class="btn-editar-entrega" *ngIf="entregaPropia && !mostrarFormEntrega && !tareaBloqueada()" (click)="toggleFormEntrega()">
               <ion-icon name="create-outline"></ion-icon>
               Reemplazar entrega
             </button>
 
-            <button class="btn-entregar" *ngIf="!entregaPropia && !mostrarFormEntrega && !esVencida()" (click)="toggleFormEntrega()">
+            <button class="btn-entregar" *ngIf="!entregaPropia && !mostrarFormEntrega" (click)="toggleFormEntrega()">
               <ion-icon name="cloud-upload-outline"></ion-icon>
-              Entregar tarea
+              {{ esVencida() ? 'Entregar con retraso' : 'Entregar tarea' }}
             </button>
 
             <div class="form-entrega" *ngIf="mostrarFormEntrega">
@@ -208,13 +227,13 @@
                 <textarea [(ngModel)]="comentarioEntrega" placeholder="Algo que quieras decirle al docente..." rows="2"></textarea>
               </div>
 
-              <div class="file-upload-zone" (click)="entregaFileInput.click()">
-                <input #entregaFileInput type="file" hidden (change)="onArchivoEntregaSeleccionado($event)" />
+              <label class="file-upload-zone" for="entregaTareaFileInput">
+                <input id="entregaTareaFileInput" type="file" hidden (change)="onArchivoEntregaSeleccionado($event)" />
                 <ion-icon name="cloud-upload-outline" class="upload-icon"></ion-icon>
                 <p class="upload-text" *ngIf="!archivoEntregaSeleccionado">Toca para elegir tu archivo</p>
                 <p class="upload-text" *ngIf="archivoEntregaSeleccionado">{{ archivoEntregaSeleccionado.name }}</p>
                 <p class="upload-hint">Máximo 20MB</p>
-              </div>
+              </label>
 
               <div class="file-progress-bar" *ngIf="subiendoEntrega">
                 <div class="file-progress-fill" [style.width.%]="progresoEntrega"></div>
@@ -252,8 +271,12 @@
                     <span class="comentario-rol" *ngIf="c.autor_rol === 'DOCENTE'">· Docente</span>
                   </span>
                   <div class="comentario-acciones" *ngIf="esMiComentario(c) && !c.editando">
-                    <ion-icon name="create-outline" (click)="toggleEditarComentario(c)"></ion-icon>
-                    <ion-icon name="trash-outline" (click)="eliminarComentario(c)"></ion-icon>
+                    <button type="button" aria-label="Editar comentario" (click)="toggleEditarComentario(c)">
+                      <ion-icon name="create-outline" aria-hidden="true"></ion-icon>
+                    </button>
+                    <button type="button" aria-label="Eliminar comentario" (click)="eliminarComentario(c)">
+                      <ion-icon name="trash-outline" aria-hidden="true"></ion-icon>
+                    </button>
                   </div>
                 </div>
 

@@ -503,6 +503,12 @@
   cursor: pointer;
   transition: background 0.2s ease;
   min-height: 44px;
+  width: 100%;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
 
   & + & { margin-top: var(--fh-sp-1); }
   &:active { background: var(--fh-bg-2); }
@@ -638,6 +644,11 @@
   overflow-wrap: anywhere;
   min-height: 36px;
   padding: var(--fh-sp-1) 0;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
 
   ion-icon { flex-shrink: 0; }
 }
@@ -1112,17 +1123,18 @@
   gap: var(--fh-sp-3);
   flex-shrink: 0;
 
-  ion-icon {
-    font-size: 15px;
+  button {
+    border: 0;
+    background: transparent;
     color: var(--fh-text-2);
     cursor: pointer;
-    transition: color 0.2s ease;
     min-height: 36px;
     min-width: 36px;
     display: flex;
     align-items: center;
     justify-content: center;
     border-radius: 8px;
+    transition: color 0.2s ease, background 0.2s ease;
 
     &:active {
       color: var(--fh-primary);
@@ -1130,6 +1142,8 @@
     }
     @media (prefers-reduced-motion: reduce) { transition: none; }
   }
+
+  ion-icon { font-size: 15px; }
 }
 
 .comentario-texto {

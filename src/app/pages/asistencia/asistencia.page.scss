@@ -2185,3 +2185,9 @@ $azul:         #0D47A1;
 }
 @keyframes asistFloat { from { transform:translate3d(0,0,0) scale(1); } to { transform:translate3d(25px,-19px,0) scale(1.11); } }
 @media (prefers-reduced-motion:reduce) { .asist-atmosphere,.asist-orb,.selector-intro,.alumno-card { animation:none !important; transition:none !important; } }
+
+
+.historial-card:focus-visible {
+  outline: 3px solid #F57C00;
+  outline-offset: 3px;
+}

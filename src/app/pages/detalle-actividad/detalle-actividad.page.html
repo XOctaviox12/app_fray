@@ -51,7 +51,7 @@
       <div class="actividad-header-meta">
         <span class="chip text-truncate" [title]="actividad.materia_nombre">{{ actividad.materia_nombre }}</span>
         <span class="chip chip-muted text-truncate" [title]="actividad.grupo_nombre">{{ actividad.grupo_nombre }}</span>
-        <span class="chip chip-muted text-nowrap-number">📅 {{ actividad.fecha_entrega | date:'d MMM yyyy' }}</span>
+        <span class="chip chip-muted text-nowrap-number">📅 {{ actividad.fecha_entrega | date:'d MMM yyyy, HH:mm' }}</span>
         <span class="chip chip-tipo">
           <ion-icon [name]="getTipoIcon(actividad.tipo)"></ion-icon>
           <span class="text-truncate">{{ getTipoLabel(actividad.tipo) }}</span>
@@ -112,6 +112,15 @@
             <span class="preguntas-card-count" *ngIf="preguntasAlumno.length">{{ preguntasAlumno.length }} preguntas</span>
           </div>
 
+          <!-- Aviso: ya venció pero aún se puede entregar -->
+          <div class="no-entregable" *ngIf="esVencida() && !entregaPropia">
+            <ion-icon name="time-outline"></ion-icon>
+            <div>
+              <strong>Fecha límite vencida</strong>
+              <p>Aún puedes entregar, pero tu entrega se marcará como tardía.</p>
+            </div>
+          </div>
+
           <div class="loading-preguntas" *ngIf="cargandoPreguntas">
             <ion-spinner name="crescent"></ion-spinner>
             <p>Cargando preguntas...</p>
@@ -147,7 +156,7 @@
             <button class="btn-save" (click)="enviarEntrega()"
               [disabled]="subiendoEntrega || !respuestaPreguntaListaParaEnviar()">
               <ion-spinner *ngIf="subiendoEntrega" name="crescent"></ion-spinner>
-              {{ subiendoEntrega ? (progresoEntrega + '%') : 'Enviar entrega' }}
+              {{ subiendoEntrega ? (progresoEntrega + '%') : (esVencida() ? 'Enviar entrega tardía' : 'Enviar entrega') }}
             </button>
           </div>
         </div>
@@ -190,12 +199,15 @@
           <div class="entrega-row" *ngFor="let row of entregasAlumnos">
             <div class="entrega-row-header">
               <span class="entrega-alumno-nombre text-truncate" [title]="row.alumno_nombre">{{ row.alumno_nombre }}</span>
-              <span class="entrega-estado-badge"
-                [class.sin-entregar]="!row.entrega"
-                [class.entregada]="row.entrega && !esCalificada(row.entrega)"
-                [class.calificada]="esCalificada(row.entrega)">
-                {{ !row.entrega ? 'Sin entregar' : (esCalificada(row.entrega) ? 'Calificada' : 'Entregada') }}
-              </span>
+              <div style="display:flex; align-items:center; gap:6px; flex-shrink:0; flex-wrap:wrap; justify-content:flex-end;">
+                <span class="entrega-tardia-badge" *ngIf="esEntregaTardia(row.entrega)">Entrega tardía</span>
+                <span class="entrega-estado-badge"
+                  [class.sin-entregar]="!row.entrega"
+                  [class.entregada]="row.entrega && !esCalificada(row.entrega)"
+                  [class.calificada]="esCalificada(row.entrega)">
+                  {{ !row.entrega ? 'Sin entregar' : (esCalificada(row.entrega) ? 'Calificada' : 'Entregada') }}
+                </span>
+              </div>
             </div>
 
             <ng-container *ngIf="row.entrega">
@@ -227,7 +239,10 @@
                 Ver archivo entregado
               </a>
 
-              <p class="entrega-fecha text-nowrap-number">Entregado el {{ row.entrega.entregada_en | date:'d MMM yyyy, HH:mm' }}</p>
+              <p class="entrega-fecha text-nowrap-number">
+                Entregado el {{ row.entrega.entregada_en | date:'d MMM yyyy, HH:mm' }}
+                <span *ngIf="esEntregaTardia(row.entrega)"> · fuera de tiempo</span>
+              </p>
 
               <div class="calificar-row">
                 <div class="calificar-input-wrap">
@@ -275,7 +290,10 @@
             Ver mi archivo entregado
           </a>
 
-          <p class="entrega-fecha text-nowrap-number">Entregado el {{ entregaPropia.entregada_en | date:'d MMM yyyy, HH:mm' }}</p>
+          <p class="entrega-fecha text-nowrap-number">
+            Entregado el {{ entregaPropia.entregada_en | date:'d MMM yyyy, HH:mm' }}
+            <span *ngIf="esTardia()"> · fuera de tiempo</span>
+          </p>
 
           <div class="mi-calificacion" *ngIf="esCalificada(entregaPropia)">
             <div class="mi-calificacion-num text-nowrap-number" [class]="'nota-' + colorNota(entregaPropia.calificacion!)">
@@ -313,7 +331,10 @@
               Ver archivo entregado
             </a>
 
-            <p class="entrega-fecha text-nowrap-number">Entregado el {{ entregaPropia.entregada_en | date:'d MMM yyyy, HH:mm' }}</p>
+            <p class="entrega-fecha text-nowrap-number">
+              Entregado el {{ entregaPropia.entregada_en | date:'d MMM yyyy, HH:mm' }}
+              <span *ngIf="esTardia()"> · fuera de tiempo</span>
+            </p>
 
             <div class="mi-calificacion" *ngIf="esCalificada(entregaPropia)">
               <div class="mi-calificacion-num text-nowrap-number" [class]="'nota-' + colorNota(entregaPropia.calificacion!)">
@@ -342,6 +363,16 @@
               Tu entrega
             </h3>
 
+            <!-- Aviso: ya venció pero aún se puede entregar -->
+            <div class="no-entregable"
+              *ngIf="esVencida() && !tareaBloqueada() && (actividad.tipo === 'ABIERTA' || actividad.tipo === 'ARCHIVO')">
+              <ion-icon name="time-outline"></ion-icon>
+              <div>
+                <strong>Fecha límite vencida</strong>
+                <p>Aún puedes entregar, pero tu entrega se marcará como tardía.</p>
+              </div>
+            </div>
+
             <button class="btn-editar-entrega"
               *ngIf="entregaPropia && !mostrarFormEntrega && !tareaBloqueada() && (actividad.tipo === 'ABIERTA' || actividad.tipo === 'ARCHIVO')"
               (click)="toggleFormEntrega()">
@@ -350,10 +381,10 @@
             </button>
 
             <button class="btn-entregar"
-              *ngIf="!entregaPropia && !mostrarFormEntrega && !esVencida() && (actividad.tipo === 'ABIERTA' || actividad.tipo === 'ARCHIVO')"
+              *ngIf="!entregaPropia && !mostrarFormEntrega && (actividad.tipo === 'ABIERTA' || actividad.tipo === 'ARCHIVO')"
               (click)="toggleFormEntrega()">
               <ion-icon name="cloud-upload-outline"></ion-icon>
-              Entregar actividad
+              {{ esVencida() ? 'Entregar con retraso' : 'Entregar actividad' }}
             </button>
 
             <!-- Tipos no entregables vía app -->
@@ -362,7 +393,7 @@
               <div>
                 <strong class="text-truncate">Actividad interactiva</strong>
                 <p>Esta actividad se completa en un enlace externo, no se entrega desde la app.</p>
-                <a *ngIf="actividad.url_interactiva" [href]="actividad.url_interactiva" target="_blank" class="link-chip text-wrap-anywhere">
+                <a *ngIf="actividad.url_interactiva" [href]="actividad.url_interactiva" target="_blank" rel="noopener noreferrer" class="link-chip text-wrap-anywhere">
                   <ion-icon name="open-outline"></ion-icon>
                   Abrir actividad
                 </a>
@@ -382,7 +413,7 @@
                 <div class="archivo-actual" *ngIf="entregaPropia?.archivo && !archivoEntregaSeleccionado">
                   <ion-icon name="document-attach-outline"></ion-icon>
                   <span class="text-truncate">Archivo ya entregado</span>
-                  <a [href]="urlArchivo(entregaPropia!.archivo)" target="_blank" class="ver-link">Ver</a>
+                  <a [href]="urlArchivo(entregaPropia!.archivo)" target="_blank" rel="noopener noreferrer" class="ver-link">Ver</a>
                 </div>
 
                 <div class="file-upload-zone" (click)="entregaFileInput.click()">

@@ -108,56 +108,79 @@ export class DetalleTareaPage implements OnInit {
   }
 
   ngOnInit() {
-    this.tareaId = Number(this.route.snapshot.paramMap.get('id'));
-    this.cargarTodo();
+    this.actualizarIdDesdeRuta();
   }
 
   ionViewWillEnter() {
+    this.actualizarIdDesdeRuta();
     if (this.tareaId) this.cargarTodo();
   }
 
-  async cargarTodo() {
-    await this.cargarTarea();
-    if (!this.tarea) return;
-    if (this.esDocente) await this.cargarEntregas();
-    else if (this.esAlumno) await this.cargarMiEntrega();
-    await this.cargarComentarios();
+  get fechaLimiteTieneHora(): boolean {
+    return /[T ]\d{2}:\d{2}/.test(this.tarea?.fecha_entrega || '');
   }
 
-  doRefresh(ev: any) {
-    this.cargarTodo().then(() => ev.target.complete());
+  private actualizarIdDesdeRuta() {
+    const id = Number(this.route.snapshot.paramMap.get('id'));
+    if (!Number.isSafeInteger(id) || id <= 0) {
+      this.tareaId = 0;
+      this.tarea = null;
+      this.error = 'Identificador de tarea inválido.';
+      this.cargando = false;
+      return;
+    }
+    this.tareaId = id;
+  }
+
+  async cargarTodo() {
+    this.cargando = true;
+    this.error = null;
+    this.entregasAlumnos = [];
+    this.entregaPropia = null;
+    try {
+      await this.cargarTarea();
+      if (!this.tarea) throw new Error('No se encontró la tarea.');
+      if (this.esDocente) await this.cargarEntregas();
+      else if (this.esAlumno) await this.cargarMiEntrega();
+      await this.cargarComentarios();
+    } catch (e: any) {
+      this.error = `No se pudo cargar la tarea. ${e?.message || 'Verifica tu conexión.'}`;
+    } finally {
+      this.cargando = false;
+    }
+  }
+
+  async doRefresh(ev: any) {
+    try { await this.cargarTodo(); }
+    finally { ev?.target?.complete(); }
   }
 
   // ─────────────────────────────────────────────
   // TAREA
   // ─────────────────────────────────────────────
   async cargarTarea() {
-    this.cargando = true;
-    this.error = null;
-    try {
-      const token = this.sesion.usuario?.token || this.sesion.tutor?.token;
-      const { data: _tData, error } = await this.sesion.supabase.rpc('leer_tarea_detalle', { p_token: token, p_tarea_id: this.tareaId });
-      const data = _tData && _tData.length ? _tData[0] : null;
-      if (error) throw error;
-      const t: any = data;
-      this.tarea = {
-        id: t.id,
-        titulo: t.titulo,
-        descripcion: t.descripcion || '',
-        fecha_entrega: t.fecha_entrega,
-        materia_id: t.asignatura_id,
-        materia_nombre: t.academic_asignatura?.nombre || '—',
-        grupo_id: t.grupo_id,
-        grupo_nombre: this.formatGrupo(t.academic_grupo),
-        archivos: this.parseArchivos(t.archivo),
-        publicada: t.publicada,
-        docente_id: t.docente_id,
-      };
-    } catch (e: any) {
-      this.error = `No se pudo cargar la tarea. Detalle: ${e.message}`;
-    } finally {
-      this.cargando = false;
-    }
+    const token = this.sesion.usuario?.token || this.sesion.tutor?.token;
+    if (!token) throw new Error('Tu sesión expiró. Inicia sesión de nuevo.');
+    const { data: filas, error } = await this.sesion.supabase.rpc('leer_tarea_detalle', {
+      p_token: token,
+      p_tarea_id: this.tareaId,
+    });
+    if (error) throw error;
+    const t: any = filas?.[0] || null;
+    if (!t) { this.tarea = null; return; }
+    this.tarea = {
+      id: t.id,
+      titulo: t.titulo,
+      descripcion: t.descripcion || '',
+      fecha_entrega: t.fecha_entrega,
+      materia_id: t.asignatura_id,
+      materia_nombre: t.academic_asignatura?.nombre || '—',
+      grupo_id: t.grupo_id,
+      grupo_nombre: this.formatGrupo(t.academic_grupo),
+      archivos: this.parseArchivos(t.archivo),
+      publicada: t.publicada,
+      docente_id: t.docente_id,
+    };
   }
 
   formatGrupo(g: any): string {
@@ -172,15 +195,38 @@ export class DetalleTareaPage implements OnInit {
   }
 
   esVencida(): boolean {
-    return !!this.tarea && this.tarea.fecha_entrega < this.fechaMinima;
+    const limite = this.obtenerFechaLimite();
+    return !!limite && Date.now() > limite.getTime();
   }
 
   esCalificada(entrega: Entrega | null | undefined): boolean {
     return (entrega?.estado || '').toUpperCase() === ESTADO_CALIFICADA;
   }
 
+  /** Solo se bloquea cuando ya fue calificada. Vencida YA NO bloquea: se permite entregar tarde. */
   tareaBloqueada(): boolean {
-    return this.esVencida() || this.esCalificada(this.entregaPropia);
+    return this.esCalificada(this.entregaPropia);
+  }
+
+  /** True si la entrega se hizo después de la fecha y hora límite. */
+  esEntregaTardia(entrega: Entrega | null | undefined): boolean {
+    if (!entrega || !this.tarea || !entrega.entregada_en) return false;
+    const entregadaEn = new Date(entrega.entregada_en);
+    const limite = this.obtenerFechaLimite();
+    if (Number.isNaN(entregadaEn.getTime()) || !limite) return false;
+    return entregadaEn.getTime() > limite.getTime();
+  }
+
+  private obtenerFechaLimite(): Date | null {
+    const raw = this.tarea?.fecha_entrega;
+    if (!raw) return null;
+    const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(raw);
+    if (match) {
+      // Una fecha sin hora sigue vigente hasta el final de ese día local.
+      return new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]), 23, 59, 59, 999);
+    }
+    const fecha = new Date(raw);
+    return Number.isNaN(fecha.getTime()) ? null : fecha;
   }
 
   // ─────────────────────────────────────────────
@@ -192,8 +238,6 @@ export class DetalleTareaPage implements OnInit {
       const { data: alumnos, error: eAl } = await this.sesion.supabase
         .rpc('alumnos_por_grupos', { p_token: this.sesion.usuario?.token, p_grupo_ids: [this.tarea.grupo_id] });
       if (eAl) throw eAl;
-
-      console.log('alumnos_por_grupos ->', alumnos); // TEMP
 
       const { data: entregas, error: eEnt } = await this.sesion.supabase
         .rpc('entregas_de_tarea_docente', { p_token: this.sesion.usuario?.token, p_tarea_id: this.tarea.id });
@@ -221,15 +265,16 @@ export class DetalleTareaPage implements OnInit {
 
       this.totalAlumnos = alumnos?.length || 0;
       this.totalEntregas = entregas?.length || 0;
-      this.totalCalificadas = (entregas || []).filter((e: any) => e.estado === ESTADO_CALIFICADA).length;
+      this.totalCalificadas = (entregas || []).filter((e: any) => this.esCalificada(e)).length;
     } catch (e: any) {
-      this.toast(`No se pudieron cargar las entregas: ${e.message}`, 'danger');
+      throw new Error(`No se pudieron cargar las entregas: ${e?.message || e}`);
     }
   }
 
   async guardarCalificacion(row: AlumnoEntregaRow) {
     if (!row.entrega) return;
-    if (row.calificacionEdit == null || row.calificacionEdit < 0 || row.calificacionEdit > 10) {
+    const nota = Number(row.calificacionEdit);
+    if (row.calificacionEdit == null || !Number.isFinite(nota) || nota < 0 || nota > 10) {
       this.toast('La calificación debe ser entre 0 y 10.', 'warning');
       return;
     }
@@ -240,7 +285,7 @@ export class DetalleTareaPage implements OnInit {
         .rpc('calificar_entrega_tarea', {
           p_token: token,
           p_entrega_id: row.entrega.id,
-          p_calificacion: row.calificacionEdit,
+          p_calificacion: nota,
           p_feedback: (row.feedbackEdit || '').trim(),
         });
       if (error) throw error;
@@ -248,7 +293,7 @@ export class DetalleTareaPage implements OnInit {
       const eraCalificada = this.esCalificada(row.entrega);
       row.entrega = {
         ...row.entrega,
-        calificacion: row.calificacionEdit,
+        calificacion: nota,
         feedback: (row.feedbackEdit || '').trim(),
         estado: ESTADO_CALIFICADA,
         calificada_en: new Date().toISOString(),
@@ -274,7 +319,7 @@ export class DetalleTareaPage implements OnInit {
       if (error) throw error;
       this.entregaPropia = entregas && entregas.length ? entregas[0] : null;
     } catch (e: any) {
-      this.toast(`No se pudo cargar tu entrega: ${e.message}`, 'danger');
+      throw new Error(`No se pudo cargar tu entrega: ${e?.message || e}`);
     }
   }
 
@@ -305,16 +350,13 @@ export class DetalleTareaPage implements OnInit {
   }
 
   esTardia(): boolean {
-    if (!this.entregaPropia || !this.tarea) return false;
-    return this.entregaPropia.entregada_en.slice(0, 10) > this.tarea.fecha_entrega;
+    return this.esEntregaTardia(this.entregaPropia);
   }
 
   async enviarEntrega() {
     if (!this.tarea) return;
     if (this.tareaBloqueada()) {
-      this.errorEntrega = this.esCalificada(this.entregaPropia)
-        ? 'Esta tarea ya fue calificada, no puedes modificar tu entrega.'
-        : 'La fecha de entrega ya venció, no puedes entregar ni modificar.';
+      this.errorEntrega = 'Esta tarea ya fue calificada, no puedes modificar tu entrega.';
       this.mostrarFormEntrega = false;
       return;
     }
@@ -337,18 +379,24 @@ export class DetalleTareaPage implements OnInit {
       }
 
       const comentario = (this.comentarioEntrega || '').trim();
+      const token = this.sesion.usuario?.token;
+      if (!token) throw new Error('Tu sesión expiró. Inicia sesión de nuevo.');
       const { data, error } = await this.sesion.supabase
         .rpc('guardar_entrega_tarea', {
-          p_token: this.sesion.usuario?.token,
+          p_token: token,
           p_tarea_id: this.tarea.id,
           p_archivo: archivoUrl,
           p_comentario: comentario,
         });
       if (error) throw error;
+      if (!data) throw new Error('No se pudo confirmar el registro de la entrega.');
       this.entregaPropia = data;
 
       this.mostrarFormEntrega = false;
-      this.toast('Tarea entregada.', 'success');
+      this.toast(
+        this.esTardia() ? 'Tarea entregada con retraso.' : 'Tarea entregada.',
+        this.esTardia() ? 'warning' : 'success'
+      );
     } catch (e: any) {
       this.errorEntrega = `No se pudo entregar: ${e.message}`;
     } finally {
@@ -358,45 +406,46 @@ export class DetalleTareaPage implements OnInit {
 
   // ─────────────────────────────────────────────
   // COMENTARIOS (ambos roles)
-private async cargarComentarios() {
-  const token = this.sesion.usuario?.token || this.sesion.tutor?.token;
-  const tareaId = this.tarea?.id;
-
-  if (!token || !tareaId) return;
-
-  try {
-    const { data, error } = await this.sesion.supabase.rpc(
-      'comentarios_tarea',
-      { p_token: token, p_tarea_id: tareaId }
-    );
-
-    if (error) throw error;
-    this.comentarios = data || [];
-  } catch (e: any) {
-    console.error('Error cargando comentarios:', e.message);
-  }
-}
-
-async agregarComentario() {
-  const texto = this.nuevoComentario.trim();
-  if (!texto || !this.tarea) return;
-  this.enviandoComentario = true;
-  try {
+  // ─────────────────────────────────────────────
+  private async cargarComentarios() {
     const token = this.sesion.usuario?.token || this.sesion.tutor?.token;
-    const { data, error } = await this.sesion.supabase
-      .rpc('crear_comentario_tarea', { p_token: token, p_tarea_id: this.tarea.id, p_texto: texto });
-    if (error) throw error;
+    const tareaId = this.tarea?.id;
 
-    // ✅ AQUÍ: No confíes en data — recarga los comentarios completos
-    this.nuevoComentario = '';
-    await this.cargarComentarios();
+    if (!token || !tareaId) return;
 
-  } catch (e: any) {
-    this.toast(`No se pudo enviar el comentario: ${e.message}`, 'danger');
-  } finally {
-    this.enviandoComentario = false;
+    try {
+      const { data, error } = await this.sesion.supabase.rpc(
+        'comentarios_tarea',
+        { p_token: token, p_tarea_id: tareaId }
+      );
+
+      if (error) throw error;
+      this.comentarios = data || [];
+    } catch (e: any) {
+      console.error('Error cargando comentarios:', e.message);
+    }
   }
-}
+
+  async agregarComentario() {
+    const texto = this.nuevoComentario.trim();
+    if (!texto || !this.tarea) return;
+    this.enviandoComentario = true;
+    try {
+      const token = this.sesion.usuario?.token || this.sesion.tutor?.token;
+      const { error } = await this.sesion.supabase
+        .rpc('crear_comentario_tarea', { p_token: token, p_tarea_id: this.tarea.id, p_texto: texto });
+      if (error) throw error;
+
+      // No confíes en data — recarga los comentarios completos
+      this.nuevoComentario = '';
+      await this.cargarComentarios();
+
+    } catch (e: any) {
+      this.toast(`No se pudo enviar el comentario: ${e.message}`, 'danger');
+    } finally {
+      this.enviandoComentario = false;
+    }
+  }
 
   toggleEditarComentario(c: Comentario) {
     c.editando = !c.editando;
@@ -482,4 +531,3 @@ async agregarComentario() {
     return raw;
   }
 }
-
