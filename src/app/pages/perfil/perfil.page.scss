@@ -1028,3 +1028,17 @@ ion-datetime-button {
   .academic-stat,
   .estatus-bar { animation: none !important; }
 }
+
+@media (min-width: 1200px) {
+  .perfil-content { --padding-start: max(3rem, calc((100% - 1180px) / 2)); --padding-end: max(3rem, calc((100% - 1180px) / 2)); }
+  .page-shell { max-width: 1180px; }
+  .profile-hero { min-height: 250px; padding: 42px 48px 34px; }
+  .avatar-wrap { width: 144px; height: 144px; }
+  .info-grid { gap: 22px; }
+  .academic-grid { gap: 16px; }
+}
+
+@media (min-width: 1600px) {
+  .perfil-content { --padding-start: max(4rem, calc((100% - 1360px) / 2)); --padding-end: max(4rem, calc((100% - 1360px) / 2)); }
+  .page-shell { max-width: 1360px; }
+}

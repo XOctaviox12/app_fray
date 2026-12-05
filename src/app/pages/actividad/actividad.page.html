@@ -13,7 +13,7 @@
   <div class="header-accent-bar"></div>
 </ion-header>
 
-<ion-content class="actividad-content">
+<ion-content class="actividad-content" role="main" aria-label="Actividades">
   <div class="activity-atmosphere" aria-hidden="true">
     <span class="activity-orb orb-orange"></span>
     <span class="activity-orb orb-blue"></span>
@@ -452,7 +452,7 @@
             </div>
           </div>
           <!-- Nota (alumno/tutor) -->
-          <div class="nota-badge text-nowrap-number" *ngIf="a.entrega?.calificacion != null"
+          <div class="nota-badge text-nowrap-number" *ngIf="a.entrega?.calificacion !== null && a.entrega?.calificacion !== undefined"
             [class]="'nota-' + colorNota(a.entrega!.calificacion!)">
             {{ a.entrega!.calificacion | number:'1.1-1' }}
           </div>
@@ -533,13 +533,13 @@
                 </div>
               </div>
               <div class="entrega-calificacion">
-                <span class="nota-badge-sm text-nowrap-number" *ngIf="ent.calificacion != null"
+                <span class="nota-badge-sm text-nowrap-number" *ngIf="ent.calificacion !== null && ent.calificacion !== undefined"
                   [class]="'nota-' + colorNota(ent.calificacion)">
                   {{ ent.calificacion | number:'1.1-1' }}
                 </span>
                 <button class="btn-calificar" (click)="abrirCalificacion(ent)">
-                  <ion-icon [name]="ent.calificacion != null ? 'create-outline' : 'ribbon-outline'" aria-hidden="true"></ion-icon>
-                  {{ ent.calificacion != null ? 'Editar' : 'Calificar' }}
+                  <ion-icon [name]="ent.calificacion !== null && ent.calificacion !== undefined ? 'create-outline' : 'ribbon-outline'" aria-hidden="true"></ion-icon>
+                  {{ ent.calificacion !== null && ent.calificacion !== undefined ? 'Editar' : 'Calificar' }}
                 </button>
               </div>
             </div>
@@ -584,7 +584,7 @@
                 Entregar
               </button>
               <button class="btn-entregar editar"
-                *ngIf="a.entrega && a.entrega.calificacion == null && (a.tipo === 'ARCHIVO' || a.tipo === 'CUESTIONARIO')"
+                *ngIf="a.entrega && (a.entrega.calificacion === null || a.entrega.calificacion === undefined) && (a.tipo === 'ARCHIVO' || a.tipo === 'CUESTIONARIO')"
                 (click)="$event.stopPropagation(); abrirEntrega(a)">
                 <ion-icon name="create-outline" aria-hidden="true"></ion-icon>
                 Editar entrega

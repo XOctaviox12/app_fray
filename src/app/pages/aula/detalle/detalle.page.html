@@ -12,7 +12,7 @@
   <div class="header-accent-bar"></div>
 </ion-header>
 
-<ion-content class="detalle-content">
+<ion-content class="detalle-content" role="main" aria-label="Detalle del grupo o materia">
   <div class="detalle-atmosphere" aria-hidden="true">
     <span class="detalle-orb detalle-orb-orange"></span>
     <span class="detalle-orb detalle-orb-blue"></span>
@@ -94,12 +94,12 @@
         <span class="metric-lbl">Tareas</span>
         <ion-icon name="document-text-outline" class="metric-icon" aria-hidden="true"></ion-icon>
       </div>
-      <div class="metric-card" *ngIf="asignatura && promedioNota != null">
+      <div class="metric-card" *ngIf="asignatura && promedioNota !== null && promedioNota !== undefined">
         <span class="metric-num" [class]="colorPromedio">{{ promedioNota }}</span>
         <span class="metric-lbl">Promedio</span>
         <ion-icon name="ribbon-outline" class="metric-icon" aria-hidden="true"></ion-icon>
       </div>
-      <div class="metric-card" *ngIf="!asignatura || promedioNota == null">
+      <div class="metric-card" *ngIf="!asignatura || promedioNota === null || promedioNota === undefined">
         <span class="metric-num">{{ grupo.capacidad_maxima }}</span>
         <span class="metric-lbl">Capacidad</span>
         <ion-icon name="business-outline" class="metric-icon" aria-hidden="true"></ion-icon>
@@ -132,7 +132,7 @@
     <!-- ──────────────────────────────────────────────────────────── -->
     <!-- PROMEDIO (solo si hay materia) ────────────────────────────── -->
     <!-- ──────────────────────────────────────────────────────────── -->
-    <div class="section-block" *ngIf="asignatura && promedioNota != null">
+    <div class="section-block" *ngIf="asignatura && promedioNota !== null && promedioNota !== undefined">
       <h2 class="section-label">Promedio de calificaciones</h2>
       <div class="promedio-card" role="region" aria-label="Promedio de calificaciones">
         <div class="promedio-circle" [class]="colorPromedio">

@@ -1297,3 +1297,22 @@ $card-border:   #E5E7EB;
 @keyframes detalleReveal { from { opacity:0; transform:translateY(15px) scale(.985); } to { opacity:1; transform:translateY(0) scale(1); } }
 @keyframes detalleFloat { from { transform:translate3d(0,0,0) scale(1); } to { transform:translate3d(26px,-19px,0) scale(1.11); } }
 @media (prefers-reduced-motion:reduce) { .detalle-atmosphere,.detalle-orb,.grupo-hero { animation:none !important; transition:none !important; } }
+
+@media (min-width: 1200px) {
+  .grupo-hero,
+  .metrics-row,
+  .section-block,
+  .loading-overlay,
+  .error-state { width: min(calc(100% - 64px), 1240px); }
+  .grupo-hero { margin-top: 28px; padding: 32px 38px; }
+  .metrics-row { gap: 18px; }
+  .section-block { padding: 28px 32px; }
+  .alumnos-lista { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+}
+
+@media (min-width: 1600px) {
+  .grupo-hero,
+  .metrics-row,
+  .section-block { width: min(calc(100% - 80px), 1440px); }
+  .alumnos-lista { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}

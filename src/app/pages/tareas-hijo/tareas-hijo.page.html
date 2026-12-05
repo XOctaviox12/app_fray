@@ -9,7 +9,7 @@
   </ion-toolbar>
 </ion-header>
 
-<ion-content class="tareas-content">
+<ion-content class="tareas-content" role="main" aria-label="Seguimiento académico">
 
   <div class="seguimiento-atmosphere" aria-hidden="true">
     <span class="seguimiento-orb seguimiento-orb-orange"></span>
@@ -183,12 +183,12 @@
             <span class="pill-badge urgent" *ngIf="esCritica(t)">Vence pronto</span>
             <span
               class="nota-badge"
-              *ngIf="!esCritica(t) && t.entrega?.calificacion != null"
+              *ngIf="!esCritica(t) && t.entrega?.calificacion !== null && t.entrega?.calificacion !== undefined"
               [class]="'nota-' + colorNota(t.entrega!.calificacion!)"
             >
               {{ t.entrega!.calificacion | number:'1.1-1' }}<small>/10</small>
             </span>
-            <span class="pill-badge neutral" *ngIf="!esCritica(t) && t.entrega?.calificacion == null">
+            <span class="pill-badge neutral" *ngIf="!esCritica(t) && (t.entrega?.calificacion === null || t.entrega?.calificacion === undefined)">
               {{ getEstadoLabel(t) }}
             </span>
           </div>

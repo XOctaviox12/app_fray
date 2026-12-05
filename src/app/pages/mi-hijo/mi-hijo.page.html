@@ -158,7 +158,7 @@
           <div class="boleta-header">
             <div class="parcial-badge">{{ nombreParcial(b.parcial) }}</div>
             <div class="boleta-header-right">
-              <span class="estado-badge" *ngIf="b.calificacion_final != null"
+              <span class="estado-badge" *ngIf="b.calificacion_final !== null && b.calificacion_final !== undefined"
                 [class.aprobado]="b.calificacion_final >= 6"
                 [class.reprobado]="b.calificacion_final < 6">
                 {{ b.calificacion_final >= 6 ? 'Aprobado' : 'Reprobado' }}
@@ -172,7 +172,7 @@
           <!-- Desglose de rubros -->
           <div class="rubros-grid" role="list">
 
-            <div class="rubro-item" role="listitem" *ngIf="b.nota_tareas != null">
+            <div class="rubro-item" role="listitem" *ngIf="b.nota_tareas !== null && b.nota_tareas !== undefined">
               <div class="rubro-icon tareas-icon" aria-hidden="true">
                 <ion-icon name="document-text-outline"></ion-icon>
               </div>
@@ -185,7 +185,7 @@
               <span class="rubro-nota" [class]="'nota-' + colorNota(b.nota_tareas)">{{ b.nota_tareas | number:'1.1-1' }}</span>
             </div>
 
-            <div class="rubro-item" role="listitem" *ngIf="b.nota_actividades != null">
+            <div class="rubro-item" role="listitem" *ngIf="b.nota_actividades !== null && b.nota_actividades !== undefined">
               <div class="rubro-icon activ-icon" aria-hidden="true">
                 <ion-icon name="checkmark-done-outline"></ion-icon>
               </div>
@@ -198,7 +198,7 @@
               <span class="rubro-nota" [class]="'nota-' + colorNota(b.nota_actividades)">{{ b.nota_actividades | number:'1.1-1' }}</span>
             </div>
 
-            <div class="rubro-item" role="listitem" *ngIf="b.nota_asistencia != null">
+            <div class="rubro-item" role="listitem" *ngIf="b.nota_asistencia !== null && b.nota_asistencia !== undefined">
               <div class="rubro-icon asist-icon" aria-hidden="true">
                 <ion-icon name="calendar-outline"></ion-icon>
               </div>
@@ -211,7 +211,7 @@
               <span class="rubro-nota" [class]="'nota-' + colorNota(b.nota_asistencia)">{{ b.nota_asistencia | number:'1.1-1' }}</span>
             </div>
 
-            <div class="rubro-item" role="listitem" *ngIf="b.nota_examen != null">
+            <div class="rubro-item" role="listitem" *ngIf="b.nota_examen !== null && b.nota_examen !== undefined">
               <div class="rubro-icon examen-icon" aria-hidden="true">
                 <ion-icon name="school-outline"></ion-icon>
               </div>
@@ -224,7 +224,7 @@
               <span class="rubro-nota" [class]="'nota-' + colorNota(b.nota_examen)">{{ b.nota_examen | number:'1.1-1' }}</span>
             </div>
 
-            <div class="rubro-item" role="listitem" *ngIf="b.nota_proyecto != null">
+            <div class="rubro-item" role="listitem" *ngIf="b.nota_proyecto !== null && b.nota_proyecto !== undefined">
               <div class="rubro-icon proyecto-icon" aria-hidden="true">
                 <ion-icon name="construct-outline"></ion-icon>
               </div>

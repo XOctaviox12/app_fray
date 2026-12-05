@@ -5,6 +5,11 @@
 
   <!-- Navegación principal -->
   <nav class="liquid-nav" *ngIf="loggedIn && sesionLista" aria-label="Navegación principal">
+    <a class="nav-brand" routerLink="/inicio" aria-label="Fray Hub, ir al inicio">
+      <img src="assets/img/logotipo_lisboa.webp" alt="" aria-hidden="true">
+      <span><strong>Fray Hub</strong><small>Universidad Lisboa</small></span>
+    </a>
+
     <a
       class="liquid-nav-item"
       routerLink="/inicio"

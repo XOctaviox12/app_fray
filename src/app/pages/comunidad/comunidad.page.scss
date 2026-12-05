@@ -1425,3 +1425,16 @@
   .comunidad-orb,
   .post-card { animation: none !important; }
 }
+
+@media (min-width: 1200px) {
+  .comunidad-content { --padding-start: max(3.5rem, calc((100% - 1320px) / 2)); --padding-end: max(3.5rem, calc((100% - 1320px) / 2)); }
+  .publish-card { max-width: 860px; margin: 24px auto 30px; padding: 26px 30px; }
+  .posts-container { gap: 1.25rem; padding: 18px 0 0; }
+  .post-card { height: 100%; margin-bottom: 0; padding: 22px 22px 22px 27px; }
+  .tabs-row { max-width: 880px; margin-left: auto; margin-right: auto; }
+}
+
+@media (min-width: 1600px) {
+  .comunidad-content { --padding-start: max(4rem, calc((100% - 1440px) / 2)); --padding-end: max(4rem, calc((100% - 1440px) / 2)); }
+  .posts-container { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}

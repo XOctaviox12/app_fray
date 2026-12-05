@@ -2191,3 +2191,27 @@ $azul:         #0D47A1;
   outline: 3px solid #F57C00;
   outline-offset: 3px;
 }
+
+@media (min-width: 1200px) {
+  .selector-intro,
+  .materias-container,
+  .asist-sticky-header,
+  .buscador-wrap,
+  .acciones-rapidas,
+  .alumnos-list,
+  .historial-list,
+  .loading-overlay,
+  .error-state,
+  .empty-state { width: min(calc(100% - 64px), 1240px); }
+
+  .selector-intro { margin-top: 28px; padding: 30px 34px; }
+  .selector-hint { font-size: 28px; }
+  .materias-container { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; }
+  .alumnos-list { gap: 10px; }
+  .alumno-card { min-height: 72px; padding: 12px 20px; }
+  .historial-list { max-width: 980px; }
+}
+
+@media (min-width: 1600px) {
+  .materias-container { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}

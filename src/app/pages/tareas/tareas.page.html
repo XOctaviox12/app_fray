@@ -9,7 +9,7 @@
   </ion-toolbar>
 </ion-header>
 
-<ion-content class="tareas-content">
+<ion-content class="tareas-content" role="main" aria-label="Tareas">
 
   <div class="tareas-atmosphere" aria-hidden="true">
     <span class="tareas-orb tareas-orb-orange"></span>
@@ -303,7 +303,7 @@
         <div class="task-footer">
           <span class="task-date text-nowrap-number">
             <ion-icon name="calendar-outline" aria-hidden="true"></ion-icon>
-            {{ tarea.fecha_entrega | date:'d MMM yyyy' }}
+            {{ fechaParaMostrar(tarea.fecha_entrega) | date:'d MMM yyyy' }}
           </span>
 
           <div class="task-footer-right" (click)="$event.stopPropagation()">
@@ -479,7 +479,7 @@
         <div class="task-footer">
           <span class="task-date text-nowrap-number">
             <ion-icon name="calendar-outline" aria-hidden="true"></ion-icon>
-            {{ tarea.fecha_entrega | date:'d MMM yyyy' }}
+            {{ fechaParaMostrar(tarea.fecha_entrega) | date:'d MMM yyyy' }}
           </span>
           <span class="task-status" [class.done]="!esVencida(tarea)" [class.vencida]="esVencida(tarea)">
             <ion-icon [name]="esVencida(tarea) ? 'time-outline' : 'checkmark-circle'" aria-hidden="true"></ion-icon>

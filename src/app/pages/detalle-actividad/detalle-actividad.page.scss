@@ -1727,3 +1727,22 @@
   .comentarios-card,
   .entrega-row { animation: none !important; }
 }
+
+@media (min-width: 1200px) {
+  .actividad-header-card,
+  .kpi-row,
+  .detalle-grid,
+  .loading-actividad,
+  .error-actividad { max-width: 1240px; }
+  .actividad-header-card { margin-left: auto; margin-right: auto; padding: 30px 34px; }
+  .kpi-row { gap: 18px; margin-bottom: 24px; }
+  .detalle-grid { grid-template-columns: minmax(0, 1.7fr) minmax(340px, 1fr); gap: 26px; }
+  .col-left, .col-right { gap: 22px; }
+}
+
+@media (min-width: 1600px) {
+  .actividad-header-card,
+  .kpi-row,
+  .detalle-grid { max-width: 1400px; }
+  .detalle-grid { grid-template-columns: minmax(0, 1.8fr) minmax(380px, 1fr); }
+}

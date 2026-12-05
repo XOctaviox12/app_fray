@@ -879,3 +879,21 @@
   .boleta-card,
   .asistencia-card { animation: none !important; }
 }
+
+@media (min-width: 1200px) {
+  .hijo-content { --padding-start: max(3.5rem, calc((100% - 1320px) / 2)); --padding-end: max(3.5rem, calc((100% - 1320px) / 2)); }
+  .stats-row,
+  .rubros-grid,
+  .boletas-list,
+  .asistencias-list,
+  .empty-state,
+  .loading-state,
+  .error-state { max-width: 1240px; margin-left: auto; margin-right: auto; }
+  .rubros-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }
+  .stats-row { gap: 18px; }
+}
+
+@media (min-width: 1600px) {
+  .hijo-content { --padding-start: max(4rem, calc((100% - 1440px) / 2)); --padding-end: max(4rem, calc((100% - 1440px) / 2)); }
+  .rubros-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}

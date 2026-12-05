@@ -169,6 +169,26 @@
   }
 }
 
+@media (min-width: 1200px) {
+  .section-hero,
+  .search-bar-wrap,
+  .apoyo-cards-container { max-width: 1120px; }
+
+  .section-hero { padding-top: 34px; padding-bottom: 24px; }
+  .section-title { font-size: clamp(25px, 2vw, 31px); }
+  .section-sub { font-size: 15px; }
+  .apoyo-cards-container { gap: 20px; }
+  .apoyo-card { border-radius: 22px; }
+  .resource-item { min-height: 58px; padding: 12px 15px; }
+}
+
+@media (min-width: 1600px) {
+  .section-hero,
+  .search-bar-wrap,
+  .apoyo-cards-container { max-width: 1320px; }
+  .apoyo-cards-container { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
 .upload-form-title {
   margin: 0 0 14px;
   font-family: var(--font-display, -apple-system, "SF Pro Display", "Inter", sans-serif);

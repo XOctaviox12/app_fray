@@ -11,7 +11,7 @@
   <div class="header-accent-bar"></div>
 </ion-header>
 
-<ion-content class="detalle-tarea-content">
+<ion-content class="detalle-tarea-content" role="main" aria-label="Detalle de tarea">
   <div class="detalle-tarea-atmosphere" aria-hidden="true">
     <span class="detalle-tarea-orb detalle-tarea-orb-orange"></span>
     <span class="detalle-tarea-orb detalle-tarea-orb-blue"></span>
@@ -52,8 +52,8 @@
       <div class="tarea-header-meta">
         <span class="chip">{{ tarea.materia_nombre }}</span>
         <span class="chip chip-muted">{{ tarea.grupo_nombre }}</span>
-        <span class="chip chip-muted" *ngIf="fechaLimiteTieneHora">📅 {{ tarea.fecha_entrega | date:'d MMM yyyy, HH:mm' }}</span>
-        <span class="chip chip-muted" *ngIf="!fechaLimiteTieneHora">📅 {{ tarea.fecha_entrega | date:'d MMM yyyy' }}</span>
+        <span class="chip chip-muted" *ngIf="fechaLimiteTieneHora">📅 {{ fechaLimiteParaMostrar | date:'d MMM yyyy, HH:mm' }}</span>
+        <span class="chip chip-muted" *ngIf="!fechaLimiteTieneHora">📅 {{ fechaLimiteParaMostrar | date:'d MMM yyyy' }}</span>
       </div>
 
       <p class="tarea-descripcion" *ngIf="tarea.descripcion">{{ tarea.descripcion }}</p>

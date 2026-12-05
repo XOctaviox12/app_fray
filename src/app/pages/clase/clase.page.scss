@@ -2580,3 +2580,16 @@ select:disabled {
   .clase-orb,
   .bloque-card { animation: none !important; }
 }
+
+@media (min-width: 1200px) {
+  .clase-content { --padding-start: max(3rem, calc((100% - 1320px) / 2)); --padding-end: max(3rem, calc((100% - 1320px) / 2)); }
+  .section-hero,
+  .alumno-hero { min-height: 12rem; padding: 2.25rem 2.5rem; }
+  .bloques-container { gap: 1.25rem; }
+  .bloque-card { border-radius: 22px; }
+}
+
+@media (min-width: 1600px) {
+  .clase-content { --padding-start: max(4rem, calc((100% - 1440px) / 2)); --padding-end: max(4rem, calc((100% - 1440px) / 2)); }
+  .bloques-container { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}

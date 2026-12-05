@@ -27,6 +27,10 @@ log.txt
 /dist
 /tmp
 /out-tsc
+/release
+/release-electron
+/release-final
+/release-test
 /bazel-out
 
 # Node

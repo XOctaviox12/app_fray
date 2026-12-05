@@ -3,12 +3,16 @@
   "version": "0.0.1",
   "author": "Ionic Framework",
   "homepage": "https://ionicframework.com/",
+  "main": "electron/main.cjs",
   "private": true,
   "description": "An Ionic project",
   "scripts": {
     "ng": "ng",
     "start": "ng serve",
     "build": "ng build",
+    "build:electron": "ng build --configuration production --base-href ./",
+    "electron:dev": "npm run build:electron && electron electron/main.cjs",
+    "dist:win": "npm run build:electron && electron-builder --win nsis",
     "watch": "ng build --watch --configuration development",
     "test": "ng test",
     "lint": "ng lint"
@@ -54,6 +58,8 @@
     "@capacitor/cli": "^8.5.0",
     "@ionic/angular-toolkit": "^12.0.0",
     "@types/jasmine": "~5.1.4",
+    "electron": "^45.6.0",
+    "electron-builder": "^26.18.1",
     "@types/node": "^20.11.30",
     "@typescript-eslint/eslint-plugin": "^6.21.0",
     "@typescript-eslint/parser": "^6.21.0",
@@ -72,5 +78,33 @@
   },
   "overrides": {
     "@babel/runtime": "7.29.7"
+  },
+  "build": {
+    "appId": "com.frayhub.desktop",
+    "productName": "Fray Hub",
+    "directories": {
+      "output": "release-test"
+    },
+    "files": [
+      "www/**/*",
+      "electron/**/*",
+      "package.json"
+    ],
+    "win": {
+      "icon": "electron/assets/fray-hub.ico",
+      "target": [
+        "nsis"
+      ],
+      "artifactName": "Fray-Hub-Setup-${version}.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true
+    }
+  },
+  "allowScripts": {
+    "electron@45.6.1": true
   }
 }

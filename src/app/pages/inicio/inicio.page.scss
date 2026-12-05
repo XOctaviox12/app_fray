@@ -1019,3 +1019,28 @@
     transition-duration: .01ms !important;
   }
 }
+
+@media (min-width: 1200px) {
+  .dashboard-shell { padding-top: 26px; padding-bottom: 52px; }
+  .hero-section,
+  .stats-row,
+  .quick-grid,
+  .section-label,
+  .family-panel,
+  .btn-explore { width: min(calc(100% - 72px), 1240px); }
+  .hero-section { padding: 36px 40px; border-radius: 30px; }
+  .hero-title { font-size: clamp(32px, 3vw, 42px); }
+  .stats-row { gap: 18px; margin-bottom: 32px; }
+  .quick-grid { gap: 18px; }
+  .quick-card { min-height: 205px; padding: 22px; }
+  .family-panel { padding: 28px; }
+}
+
+@media (min-width: 1600px) {
+  .hero-section,
+  .stats-row,
+  .quick-grid,
+  .section-label,
+  .family-panel,
+  .btn-explore { width: min(calc(100% - 88px), 1440px); }
+}

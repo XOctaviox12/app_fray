@@ -1,16 +1,19 @@
 import { TestBed } from '@angular/core/testing';
+import { Preferences } from '@capacitor/preferences';
+import { SesionService } from './sesion.service';
 
-import { Supabase } from './supabase';
+describe('SesionService', () => {
+  let service: SesionService;
 
-describe('Supabase', () => {
-  let service: Supabase;
-
-  beforeEach(() => {
+  beforeEach(async () => {
+    spyOn(Preferences, 'get').and.returnValue(Promise.resolve({ value: null }));
     TestBed.configureTestingModule({});
-    service = TestBed.inject(Supabase);
+    service = TestBed.inject(SesionService);
+    await service.listo;
   });
 
-  it('should be created', () => {
+  it('se crea sin recuperar una sesión guardada', () => {
     expect(service).toBeTruthy();
+    expect(service.loggedIn).toBeFalse();
   });
 });

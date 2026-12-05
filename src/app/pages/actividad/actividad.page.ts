@@ -186,11 +186,11 @@ export class ActividadPage implements OnInit {
   cargandoOpts = false;
   errorOpts: string | null = null;
 
-  readonly fechaMinima = (() => {
+  get fechaMinima(): string {
     const hoy = new Date();
     const pad = (n: number) => String(n).padStart(2, '0');
     return `${hoy.getFullYear()}-${pad(hoy.getMonth() + 1)}-${pad(hoy.getDate())}`;
-  })();
+  }
 
   get esAlumno():  boolean { return this.sesion.esAlumno(); }
   get esDocente(): boolean { return this.sesion.esDocente(); }
@@ -649,8 +649,6 @@ console.log(
   // 8. CONSTRUIR ACTIVIDADES PARA LA VISTA
   // ============================================================
 
-  const ahora = new Date();
-
   this.actividades = (acts || []).map(
     (a: any) => {
 
@@ -694,8 +692,7 @@ console.log(
 
         publicada: true,
 
-        vencida:
-          new Date(a.fecha_entrega) < ahora,
+        vencida: this.estaVencida(a.fecha_entrega),
 
         entrega: ent
           ? {
@@ -809,7 +806,6 @@ const { data: grus, error: errGrus } = await this.sesion.supabase
       }
     }
 
-    const ahora = new Date();
     this.actividades = (acts || []).map((a: any) => ({
       id: a.id, titulo: a.titulo, instrucciones: a.instrucciones || '',
       tipo: a.tipo, fecha_entrega: a.fecha_entrega,
@@ -818,7 +814,7 @@ const { data: grus, error: errGrus } = await this.sesion.supabase
       asignatura: asiMap[a.asignatura_id] || '—', asignatura_id: a.asignatura_id,
       grupo: gruMap[a.grupo_id] || '—', grupo_id: a.grupo_id,
       docente: '', publicada: a.publicada,
-      vencida: new Date(a.fecha_entrega) < ahora,
+      vencida: this.estaVencida(a.fecha_entrega),
       totalEntregas: conteoEnt[a.id] || 0,
       totalAlumnos:  alumnosPorGrupo[a.grupo_id] || 0,
       entregas: undefined, entrega: null,
@@ -866,7 +862,6 @@ const { data: grus, error: errGrus } = await this.sesion.supabase
     const entMap: Record<number, any> = {};
     entregas.forEach((e: any) => { entMap[e.actividad_id] = e; });
 
-    const ahora = new Date();
     this.actividades = (acts || []).map((a: any) => {
       const ent = entMap[a.id];
       return {
@@ -876,7 +871,7 @@ const { data: grus, error: errGrus } = await this.sesion.supabase
         url_interactiva: a.url_interactiva,
         asignatura: asiMap[a.asignatura_id] || '—', asignatura_id: a.asignatura_id,
         grupo: '', grupo_id: a.grupo_id, docente: '', publicada: true,
-        vencida: new Date(a.fecha_entrega) < ahora,
+        vencida: this.estaVencida(a.fecha_entrega),
         entrega: ent ? {
           calificacion: ent.calificacion != null ? parseFloat(ent.calificacion) : null,
           feedback: ent.feedback || '', entregada_en: ent.entregada_en,
@@ -1318,7 +1313,7 @@ private claveSemana(fechaStr: string): string {
   async abrirFormularioEditar(a: ActividadItem) {
     this.editingId = a.id;
     this.archivosEnProgreso = []; this.archivosExistentes = [];
-    const fh = a.fecha_entrega?.slice(0, 16) || '';
+    const fh = this.fechaHoraLocalParaFormulario(a.fecha_entrega);
     this.newAct = {
       titulo: a.titulo, instrucciones: a.instrucciones, tipo: a.tipo,
       fecha: fh.slice(0, 10), hora: fh.slice(11, 16) || '23:59',
@@ -1329,6 +1324,26 @@ private claveSemana(fechaStr: string): string {
     if (a.tipo === 'CUESTIONARIO') await this.cargarPreguntasParaEditar(a.id);
     this.showForm = true;
     await this.onMateriaChange(a.grupo_id);
+  }
+
+  private fechaHoraLocalParaFormulario(raw: string): string {
+    if (!raw) return '';
+    const soloFecha = /^(\d{4})-(\d{2})-(\d{2})$/.exec(raw);
+    if (soloFecha) return `${soloFecha[1]}-${soloFecha[2]}-${soloFecha[3]}T23:59`;
+
+    const fecha = new Date(raw);
+    if (Number.isNaN(fecha.getTime())) return '';
+    const pad = (n: number) => String(n).padStart(2, '0');
+    return `${fecha.getFullYear()}-${pad(fecha.getMonth() + 1)}-${pad(fecha.getDate())}T${pad(fecha.getHours())}:${pad(fecha.getMinutes())}`;
+  }
+
+  private estaVencida(raw: string): boolean {
+    if (!raw) return false;
+    const soloFecha = /^(\d{4})-(\d{2})-(\d{2})$/.exec(raw);
+    const limite = soloFecha
+      ? new Date(Number(soloFecha[1]), Number(soloFecha[2]) - 1, Number(soloFecha[3]), 23, 59, 59, 999)
+      : new Date(raw);
+    return !Number.isNaN(limite.getTime()) && limite.getTime() < Date.now();
   }
 
   async solicitarCierre() {
@@ -1352,6 +1367,15 @@ private claveSemana(fechaStr: string): string {
     if (!f.materiaId)      { this.toast('Elige la materia.', 'warning'); return; }
     if (!f.grupoId)        { this.toast('Elige el grupo.', 'warning'); return; }
     if (!f.fecha)          { this.toast('Elige la fecha.', 'warning'); return; }
+    const fechaOriginal = this.editingId
+      ? this.actividades.find(a => a.id === this.editingId)?.fecha_entrega
+      : undefined;
+    const fechaHoraOriginalLocal = fechaOriginal ? this.fechaHoraLocalParaFormulario(fechaOriginal) : undefined;
+    const horaEntrega = f.hora || '23:59';
+    const fechaNuevaLocal = `${f.fecha}T${horaEntrega}`;
+    if (new Date(fechaNuevaLocal).getTime() < Date.now() && fechaNuevaLocal !== fechaHoraOriginalLocal) {
+      this.toast('La fecha y hora no pueden ser anteriores a ahora.', 'warning'); return;
+    }
     if (f.tipo === 'INTERACTIVA' && !f.url_interactiva?.trim()) { this.toast('Agrega el enlace.', 'warning'); return; }
 
     if (f.tipo === 'CUESTIONARIO') {
@@ -1370,7 +1394,7 @@ private claveSemana(fechaStr: string): string {
       const archivoFinal = arch.length ? arch[0] : this.archivosExistentes[0] || null;
       const payload: any = {
         titulo: f.titulo.trim(), instrucciones: f.instrucciones.trim(), tipo: f.tipo,
-        fecha_entrega: `${f.fecha}T${f.hora}:00`, valor_total: f.valor_total,
+        fecha_entrega: `${f.fecha}T${horaEntrega}:00`, valor_total: f.valor_total,
         url_interactiva: f.url_interactiva?.trim() || null, publicada: f.publicada,
         asignatura_id: f.materiaId, grupo_id: f.grupoId, docente_id: this.sesion.usuario?.id,
         archivo: archivoFinal ? archivoFinal.url : null,
@@ -1392,7 +1416,7 @@ private claveSemana(fechaStr: string): string {
         if (idx !== -1) {
           const g = this.gruposDeMateria.find(g => g.id === f.grupoId);
           const m = this.materias.find(m => m.id === f.materiaId);
-          this.actividades[idx] = { ...this.actividades[idx], titulo: data.titulo, instrucciones: data.instrucciones, tipo: data.tipo, fecha_entrega: data.fecha_entrega, valor_total: parseFloat(data.valor_total), url_interactiva: data.url_interactiva, publicada: data.publicada, asignatura: m?.nombre || this.actividades[idx].asignatura, grupo: g ? `${g.grado}° ${g.nombre}` : this.actividades[idx].grupo };
+          this.actividades[idx] = { ...this.actividades[idx], titulo: data.titulo, instrucciones: data.instrucciones, tipo: data.tipo, fecha_entrega: data.fecha_entrega, vencida: this.estaVencida(data.fecha_entrega), valor_total: parseFloat(data.valor_total), url_interactiva: data.url_interactiva, publicada: data.publicada, asignatura: m?.nombre || this.actividades[idx].asignatura, grupo: g ? `${g.grado}° ${g.nombre}` : this.actividades[idx].grupo };
         }
         this.toast('Actividad actualizada.', 'success');
       } else {

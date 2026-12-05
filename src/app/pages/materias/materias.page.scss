@@ -1081,3 +1081,33 @@ ion-segment-button {
   .pendiente-card,
   .resumen-card { animation: none !important; }
 }
+
+@media (min-width: 1200px) {
+  .materias-content { --padding-start: max(3.5rem, calc((100% - 1320px) / 2)); --padding-end: max(3.5rem, calc((100% - 1320px) / 2)); }
+  .section-hero,
+  .materia-card,
+  .pendiente-card,
+  .cal-card,
+  .docente-materia-card,
+  .resumen-grid,
+  .resumen-row,
+  .loading-state,
+  .empty-state { width: min(calc(100% - 48px), 1180px); margin-left: auto; margin-right: auto; }
+  .section-hero { padding: 30px 34px; border-radius: 28px; }
+  .docente-materia-card,
+  .cal-card,
+  .pendiente-card { margin-bottom: 18px; }
+  .resumen-grid { gap: 16px; }
+}
+
+@media (min-width: 1600px) {
+  .materias-content { --padding-start: max(4rem, calc((100% - 1440px) / 2)); --padding-end: max(4rem, calc((100% - 1440px) / 2)); }
+  .section-hero,
+  .materia-card,
+  .pendiente-card,
+  .cal-card,
+  .docente-materia-card,
+  .resumen-grid,
+  .resumen-row { width: min(calc(100% - 64px), 1320px); }
+  .resumen-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}

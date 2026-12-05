@@ -117,7 +117,10 @@ export class TareasPage implements OnInit {
   get esAlumno(): boolean { return this.sesion.esAlumno(); }
 
   get fechaMinima(): string {
-    return new Date().toISOString().split('T')[0];
+    const hoy = new Date();
+    const mes = String(hoy.getMonth() + 1).padStart(2, '0');
+    const dia = String(hoy.getDate()).padStart(2, '0');
+    return `${hoy.getFullYear()}-${mes}-${dia}`;
   }
 
 
@@ -253,6 +256,13 @@ export class TareasPage implements OnInit {
   }
 
   esVencida(t: Tarea): boolean { return t.fecha_entrega < this.fechaMinima; }
+
+  fechaParaMostrar(raw: string): Date | string {
+    const soloFecha = /^(\d{4})-(\d{2})-(\d{2})$/.exec(raw || '');
+    return soloFecha
+      ? new Date(Number(soloFecha[1]), Number(soloFecha[2]) - 1, Number(soloFecha[3]), 12)
+      : raw;
+  }
   async togglePanelEntregas(tarea: Tarea) {
     tarea.panelAbierto = !tarea.panelAbierto;
     if (tarea.panelAbierto && !tarea.entregasAlumnos) {
@@ -400,7 +410,10 @@ export class TareasPage implements OnInit {
     if (!t.titulo.trim()) { this.toast('Ponle un título.', 'warning'); return; }
     if (!t.materiaId || !t.grupoId) { this.toast('Elige materia y grupo.', 'warning'); return; }
     if (!t.fecha) { this.toast('Elige fecha de entrega.', 'warning'); return; }
-    if (t.fecha < this.fechaMinima) { this.toast('La fecha no puede ser anterior a hoy.', 'warning'); return; }
+    const fechaOriginal = this.editingTarea?.fecha_entrega?.slice(0, 10);
+    if (t.fecha < this.fechaMinima && t.fecha !== fechaOriginal) {
+      this.toast('La fecha no puede ser anterior a hoy.', 'warning'); return;
+    }
     if (this.archivosEnProgreso.some(a => a.subiendo)) { this.toast('Espera a que terminen de subirse los archivos.', 'warning'); return; }
     if (this.archivosEnProgreso.some(a => a.error)) { this.toast('Hay archivos con error.', 'warning'); return; }
 
@@ -423,7 +436,7 @@ export class TareasPage implements OnInit {
 private async crear(archivos: ArchivoSubido[], mat?: Materia, grp?: Grupo) {
   const t = this.newTask;
   const token = this.sesion.usuario?.token || this.sesion.tutor?.token;
-  const hoy = new Date().toISOString().slice(0, 10);
+  const hoy = this.fechaMinima;
   const { data, error } = await this.sesion.supabase.rpc('crear_tarea', {
     p_token: token,
     p_grupo_id: t.grupoId,
@@ -498,7 +511,13 @@ private async actualizar(archivos: ArchivoSubido[], mat?: Materia, grp?: Grupo) 
   async togglePublicada(tarea: Tarea, ev: Event) {
     ev.stopPropagation();
     const token = this.sesion.usuario?.token || this.sesion.tutor?.token;
-    const { error } = await this.sesion.supabase.rpc('editar_tarea', { p_token: token, p_tarea_id: tarea.id, p_titulo: tarea.titulo, p_descripcion: tarea.descripcion, p_fecha_entrega: tarea.fecha_entrega }); // Simulamos update hasta crear toggle RPC
+    const { error } = await this.sesion.supabase.rpc('editar_tarea', {
+      p_token: token,
+      p_tarea_id: tarea.id,
+      p_titulo: tarea.titulo,
+      p_descripcion: tarea.descripcion,
+      p_fecha_vencimiento: tarea.fecha_entrega?.slice(0, 10),
+    }); // La función de publicación de tareas aún no está disponible.
     if (error) { this.toast('No se pudo cambiar el estado.', 'danger'); return; }
     tarea.publicada = !tarea.publicada;
     this.toast(tarea.publicada ? 'Tarea publicada.' : 'Guardada como borrador.', 'success');

@@ -1947,3 +1947,18 @@ ion-menu-button {
   .entrega-row,
   .panel-entregas { animation: none !important; }
 }
+
+@media (min-width: 1200px) {
+  .tareas-content { --padding-start: max(3rem, calc((100% - 1320px) / 2)); --padding-end: max(3rem, calc((100% - 1320px) / 2)); }
+  .page-shell { max-width: 1320px; }
+  .tareas-hero { padding: 36px 38px 28px; }
+  .tasks-list { gap: 20px; }
+  .task-card { border-radius: 22px; }
+  .form-grid { gap: 18px; }
+}
+
+@media (min-width: 1600px) {
+  .tareas-content { --padding-start: max(4rem, calc((100% - 1480px) / 2)); --padding-end: max(4rem, calc((100% - 1480px) / 2)); }
+  .page-shell { max-width: 1480px; }
+  .tasks-list { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 22px; }
+}

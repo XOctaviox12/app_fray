@@ -352,14 +352,17 @@ export class TareasHijoPage implements OnInit {
   }
 
   formatFecha(fecha: string): string {
-    const d = new Date(fecha);
+    const d = this.fechaLimite(fecha);
     return d.toLocaleDateString('es-MX', { day: 'numeric', month: 'short', year: 'numeric' });
   }
 
   diasRestantes(fecha: string): string {
-    const d = new Date(fecha);
+    const d = this.fechaLimite(fecha);
     const ahora = new Date();
-    const diff = Math.ceil((d.getTime() - ahora.getTime()) / (1000 * 60 * 60 * 24));
+    const fechaCivil = /^(\d{4})-(\d{2})-(\d{2})$/.test(fecha);
+    const diff = fechaCivil
+      ? Math.round((new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime() - new Date(ahora.getFullYear(), ahora.getMonth(), ahora.getDate()).getTime()) / 86400000)
+      : Math.ceil((d.getTime() - ahora.getTime()) / 86400000);
     if (diff < 0) return `Venció hace ${Math.abs(diff)} día${Math.abs(diff) !== 1 ? 's' : ''}`;
     if (diff === 0) return 'Vence hoy';
     if (diff === 1) return 'Vence mañana';
@@ -368,9 +371,16 @@ export class TareasHijoPage implements OnInit {
 
   esCritica(t: ItemAcademico): boolean {
     if (t.entrega) return false;
-    const d = new Date(t.fecha_entrega);
+    const d = this.fechaLimite(t.fecha_entrega);
     const diff = (d.getTime() - Date.now()) / (1000 * 60 * 60 * 24);
     return diff <= 2 && diff >= 0;
+  }
+
+  private fechaLimite(raw: string): Date {
+    const soloFecha = /^(\d{4})-(\d{2})-(\d{2})$/.exec(raw || '');
+    return soloFecha
+      ? new Date(Number(soloFecha[1]), Number(soloFecha[2]) - 1, Number(soloFecha[3]), 23, 59, 59, 999)
+      : new Date(raw);
   }
 
   primerNombre(nombreCompleto: string): string {
